@@ -1,0 +1,5 @@
+--require-hashes
+--only-binary=:all:
+-r requirements.txt
+# coverage-7.10.7-cp312-cp312-win_amd64.whl
+coverage==7.10.7 --hash=sha256:f51328ffe987aecf6d09f3cd9d979face89a617eacdaea43e7b3080777f647ba

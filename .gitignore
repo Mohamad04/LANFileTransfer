@@ -1,0 +1,45 @@
+# Python-generated files and environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv*/
+venv/
+env/
+.buildenv/
+*.egg-info/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+
+# Packaging and local QA
+build/
+dist/
+wheelhouse/
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+*.log
+*.tmp
+.lanfile-*
+audit/egress.json
+
+# Keep local identities and secrets out of source control
+identities/
+*.pem
+*.key
+*.p12
+*.pfx
+.env
+.env.*
+
+# Editors and OS files
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+Desktop.ini

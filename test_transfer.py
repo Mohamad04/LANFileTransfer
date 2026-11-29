@@ -1,4 +1,4 @@
-﻿import hashlib
+import hashlib
 import socket
 import struct
 import tempfile
@@ -7,8 +7,8 @@ import unittest
 from contextlib import contextmanager
 from pathlib import Path
 
-from receive import receive
-from transfer import Cancelled, HELLO, endpoint, send_file
+from audit.fixtures import connect, receive, send_file, tls_server
+from transfer import Cancelled, HELLO, endpoint
 
 
 @contextmanager
@@ -24,7 +24,8 @@ def peer(handler):
                 conn, _ = server.accept()
                 with conn:
                     conn.settimeout(4)
-                    handler(conn)
+                    with tls_server(conn) as secured:
+                        handler(secured)
             except BaseException as exc:
                 errors.append(exc)
 
@@ -60,7 +61,7 @@ class Transfers(unittest.TestCase):
         checksum = hashlib.sha256(self.data).digest()
 
         def handler(conn):
-            conn.sendall(b"LANFILE/1\n")
+            conn.sendall(b"LANFILE/2\n")
             with conn.makefile("rb") as reader:
                 self.assertEqual(reader.read(8), struct.pack("!Q", len(self.data)))
                 self.assertEqual(reader.read(len(self.data)), self.data)
@@ -131,8 +132,8 @@ class Transfers(unittest.TestCase):
     def test_refusal(self):
         with socket.socket() as unused:
             unused.bind(("127.0.0.1", 0))
-            with self.assertRaises(OSError):
-                self.send(unused.getsockname()[1])
+            with self.assertRaisesRegex(ConnectionRefusedError, "refused"):
+                self.send(unused.getsockname()[1], timeout=6)
 
     def test_invalid_input(self):
         for host, port in [("localhost", 1), ("8.8.8.8", 2), ("224.1.2.3", 3),
@@ -154,7 +155,7 @@ class Transfers(unittest.TestCase):
                 def handler(conn):
                     with self.assertRaises(error):
                         receive(conn, self.output, 10)
-                with peer(handler) as port, socket.create_connection(("127.0.0.1", port), 2) as conn:
+                with peer(handler) as port, connect(port) as conn:
                     with conn.makefile("rb") as stream:
                         self.assertEqual(stream.read(len(HELLO)), HELLO)
                     conn.sendall(struct.pack("!Q", size) + body)

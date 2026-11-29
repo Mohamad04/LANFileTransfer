@@ -1,8 +1,17 @@
-﻿-r requirements.txt
-pyinstaller==6.19.0
-pyinstaller-hooks-contrib==2026.1
-altgraph==0.17.5
-packaging==26.0
-pefile==2023.2.7
-pywin32-ctypes==0.2.3
-setuptools==80.10.2
+--require-hashes
+--only-binary=:all:
+-r requirements.txt
+# pyinstaller-6.19.0-py3-none-win_amd64.whl
+pyinstaller==6.19.0 --hash=sha256:b5bb6536c6560330d364d91522250f254b107cf69129d9cbcd0e6727c570be33
+# pyinstaller_hooks_contrib-2026.1-py3-none-any.whl
+pyinstaller-hooks-contrib==2026.1 --hash=sha256:66ad4888ba67de6f3cfd7ef554f9dd1a4389e2eb19f84d7129a5a6818e3f2180
+# altgraph-0.17.5-py2.py3-none-any.whl
+altgraph==0.17.5 --hash=sha256:f3a22400bce1b0c701683820ac4f3b159cd301acab067c51c653e06961600597
+# packaging-26.0-py3-none-any.whl
+packaging==26.0 --hash=sha256:b36f1fef9334a5588b4166f8bcd26a14e521f2b55e6b9de3aaa80d3ff7a37529
+# pefile-2023.2.7-py3-none-any.whl
+pefile==2023.2.7 --hash=sha256:da185cd2af68c08a6cd4481f7325ed600a88f6a813bad9dea07ab3ef73d8d8d6
+# pywin32_ctypes-0.2.3-py3-none-any.whl
+pywin32-ctypes==0.2.3 --hash=sha256:8a1513379d709975552d202d942d9837758905c8d01eb82b8bcc30918929e7b8
+# setuptools-84.2.1-py3-none-any.whl
+setuptools==84.2.1 --hash=sha256:ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2

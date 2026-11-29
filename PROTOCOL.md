@@ -1,0 +1,17 @@
+# LANFILE/2
+
+Transport is TCP over IPv4 with TLS 1.3 or later and mutual certificate authentication. TLS starts immediately after TCP connect. There is no negotiation with a plaintext predecessor. The receiver applies its optional exact source-address filter before TLS.
+
+Each endpoint presents its local certificate and proves possession of the corresponding private key during the handshake. Each trusts only its configured peer PEM certificate and checks the resulting leaf certificate byte-for-byte. The sender additionally verifies the receiver's IP subject alternative name. Certificate validity and role are checked by OpenSSL. Identity contexts are configured without system trust roots. Application frames begin after successful verification.
+
+| Order | From | TLS application data |
+| --- | --- | --- |
+| 1 | Receiver | ASCII `LANFILE/2` followed by one LF byte |
+| 2 | Sender | File size as an unsigned 64-bit big-endian integer |
+| 3 | Sender | Exactly the specified number of file bytes, possibly zero |
+| 4 | Sender | SHA-256 of those bytes, 32 raw bytes |
+| 5 | Receiver | Two ASCII bytes `OK` followed by the same 32-byte digest |
+
+A frame may span TLS records and TCP segments. The implementation streams file contents in blocks of at most 65,536 bytes. Filenames and paths are local to each endpoint. Both endpoints use TLS record integrity. The application digest permits an independent check against the saved file. Cancellation, network failures, invalid frames, oversize inputs and digest mismatch close the connection. An unauthenticated connection consumes at most three seconds of the receiver's 120-second acceptance window. Authenticated framing errors end the one-shot session.
+
+A successful receipt follows checksum verification, a successful flush and close of the staged file, application of Windows ZoneId 3 and no-clobber publication. Losing the receipt leaves the sender uncertain whether publication occurred. Reconcile with the receiver before retrying. A sender cannot remotely select the destination pathname, remove an existing file or trigger execution.

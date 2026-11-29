@@ -1,4 +1,4 @@
-﻿"""LAN File Transfer desktop sender."""
+"""LAN File Transfer desktop sender."""
 import sys
 import threading
 from datetime import datetime
@@ -18,14 +18,15 @@ class Sender(QThread):
     percentage = Signal(int)
     outcome = Signal(str)
 
-    def __init__(self, path, ip, port, timeout, parent):
+    def __init__(self, path, ip, port, timeout, identity, parent):
         super().__init__(parent)
         self.args = path, ip, port, timeout
+        self.identity = identity
         self.cancel = threading.Event()
 
     def run(self):
         try:
-            send_file(*self.args, self.cancel, self.message.emit, self.percentage.emit)
+            send_file(*self.args, self.cancel, self.message.emit, self.percentage.emit, identity=self.identity)
         except Cancelled as exc:
             self.outcome.emit(str(exc))
         except Exception as exc:
@@ -35,6 +36,8 @@ class Sender(QThread):
 
 
 class Window(QWidget):
+    state_changed = Signal()
+
     def __init__(self):
         super().__init__()
         self.worker = None
@@ -59,6 +62,14 @@ class Window(QWidget):
         self.timeout.setSuffix(" s")
         form.addRow("Receiver IPv4", self.ip)
         form.addRow("TCP port", self.port)
+        self.identity = QLineEdit()
+        self.identity.setPlaceholderText("Folder with cert.pem, key.pem and peer.pem")
+        self.identity_button = QPushButton("Browse?")
+        self.identity_button.clicked.connect(self.choose_identity)
+        credentials = QHBoxLayout()
+        credentials.addWidget(self.identity)
+        credentials.addWidget(self.identity_button)
+        form.addRow("TLS identity", credentials)
         form.addRow("Network timeout", self.timeout)
         layout.addLayout(form)
         row = QHBoxLayout()
@@ -94,6 +105,12 @@ class Window(QWidget):
         layout.addWidget(self.log)
 
     @Slot()
+    def choose_identity(self):
+        folder = QFileDialog.getExistingDirectory(self, "Select TLS identity folder")
+        if folder:
+            self.identity.setText(folder)
+
+    @Slot()
     def choose(self):
         name, _ = QFileDialog.getOpenFileName(self, "Select a local file")
         if name:
@@ -108,6 +125,7 @@ class Window(QWidget):
     def report(self, message):
         self.status.setText(message)
         self.record(message)
+        self.state_changed.emit()
 
     @Slot()
     def start(self):
@@ -119,10 +137,12 @@ class Window(QWidget):
             host, port = endpoint(self.ip.text(), int(self.port.text()))
             if not self.path.text():
                 raise ValueError("Choose a local file first.")
+            if not self.identity.text().strip():
+                raise ValueError("Choose your TLS identity folder.")
         except ValueError as exc:
             self.report(str(exc))
             return
-        self.worker = Sender(Path(self.path.text()), host, port, self.timeout.value(), self)
+        self.worker = Sender(Path(self.path.text()), host, port, self.timeout.value(), self.identity.text(), self)
         self.worker.message.connect(self.report)
         self.worker.percentage.connect(self.bar.setValue)
         self.worker.outcome.connect(self.report)
@@ -132,17 +152,19 @@ class Window(QWidget):
         self.worker.start()
 
     def set_busy(self, busy):
-        for widget in (self.ip, self.port, self.timeout, self.browse, self.send):
+        for widget in (self.ip, self.port, self.timeout, self.identity, self.identity_button, self.browse, self.send):
             widget.setEnabled(not busy)
         self.stop.setEnabled(busy)
 
     @Slot()
     def finished(self):
+        self.worker.wait()
         self.worker.deleteLater()
         self.worker = None
         self.set_busy(False)
         if self.closing:
             self.close()
+        self.state_changed.emit()
 
     @Slot()
     def cancel(self):
@@ -183,4 +205,3 @@ if __name__ == "__main__":
     window = Window()
     window.show()
     sys.exit(app.exec())
-

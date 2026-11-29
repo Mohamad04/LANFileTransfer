@@ -1,71 +1,82 @@
-﻿# LAN File Transfer
+# LAN File Transfer
 
-A small PySide6 desktop sender and a one-shot Python receiver for transferring a chosen file over a trusted IPv4 LAN. A homebrew application can implement the documented receiver protocol. Existing raw TCP payload loaders are incompatible.
+A Windows desktop sender and a one-shot foreground receiver for authenticated local file transfers. Both peers use TLS 1.3 and pin the other's certificate. The sender streams the selected file, shows progress, and waits for a checksum receipt. Neither program runs the transferred content.
 
-## Run on Windows
+## Prepare the two identities
 
-Use a normal user account with 64-bit CPython 3.12. From this folder, run the following commands in Command Prompt. Installation is an explicit developer/user action that obtains pinned wheels. The application itself never installs or updates anything.
+Use an ordinary user account on each endpoint. Create a new local identity folder that only that user and trusted administrators can access. Keep it outside the source tree. Each folder needs the local certificate (`cert.pem`), its private key (`key.pem`), and the other endpoint's public certificate (`peer.pem`).
+
+The following commands are for **manual, one-time provisioning** using OpenSSL 3 in Command Prompt. Run the appropriate command **inside a new, empty identity folder on each machine**. These commands create an unencrypted private key, so protect the directory before generating it. Choose the receiver's real LAN address in the IP subject alternative name. For loopback testing use two separate directories on one machine and set the receiver IP to 127.0.0.1.
+
+On the **receiver**:
+
+```bat
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -days 365 -subj "/CN=LAN receiver" -addext "basicConstraints=critical,CA:FALSE" -addext "extendedKeyUsage=serverAuth" -addext "subjectAltName=IP:192.168.1.20" -keyout key.pem -out cert.pem
+```
+
+On the **sender**:
+
+```bat
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -days 365 -subj "/CN=LAN sender" -addext "basicConstraints=critical,CA:FALSE" -addext "extendedKeyUsage=clientAuth" -keyout key.pem -out cert.pem
+```
+
+Exchange only the public certificates, placing each in the other machine's identity folder as `peer.pem`. On each machine compare its `cert.pem` SHA-256 fingerprint with the peer's copy over an authenticated channel such as an in-person comparison. Replacing a compromised or expired key requires distributing and checking its new public certificate again.
+
+```bat
+openssl x509 -in cert.pem -noout -sha256 -fingerprint
+openssl x509 -in peer.pem -noout -sha256 -fingerprint
+```
+
+## Send one file
+
+Use Windows x64, CPython 3.12 and a local NTFS output folder. The receiver only needs Python and `receive.py`, `transfer.py` and `transport.py`. From their directory on the receiver:
+
+```bat
+py -3.12 receive.py --bind 192.168.1.20 --port 48120 --identity C:\identities\receiver --allow-from 192.168.1.10 --output C:\Transfers\received.dat
+```
+
+Set the addresses to your own endpoints. Use a new output filename in an existing trusted directory. The optional `--allow-from` restricts connections to one literal local IPv4 address. The pinned sender certificate is mandatory with or without the address filter.
+
+From the project folder on the sender:
 
 ```bat
 py -3.12 -m venv .venv
-.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements.txt
-.venv\Scripts\python.exe app.py
+.venv\Scripts\python -m pip install --require-hashes -r requirements.txt
+.venv\Scripts\python app.py
 ```
 
-1. On the receiving machine, place `receive.py` and `transfer.py` together. They use only the Python standard library. Open a terminal in that folder. For a same-machine test, run the command below. For two machines, substitute the receiver's actual LAN interface address.
-2. In the sender, enter the same IPv4 address and port, choose a local file, and click **Send file**. Both endpoints accept RFC 1918 private addresses, IPv4 link-local addresses and loopback. The app never resolves hostnames or chooses a destination automatically.
-3. The progress bar tracks bytes sent. Wait for **Receiver confirmed the checksum**. The session log includes the SHA-256 of the transmitted bytes. The receiver prints its own digest and exits. Start it again with a fresh output path for another file.
+Enter the receiver's IP and port, choose the sender identity folder and file, then click **Send file**. Both endpoints accept loopback, RFC 1918 and IPv4 link-local addresses. Private addresses can also be reachable over VPNs. The log shows connection stages, errors and the SHA-256 of the transmitted bytes. A full progress bar means the bytes were sent. **Receiver confirmed** means the authenticated receiver returned the matching receipt after publication.
+
+The sender checks cancellation during network waits and has a five-minute overall deadline. Its network timeout controls individual stalls. Windows can take about two seconds to report connection refusal, so a shorter timeout may expire first. The receiver waits up to 120 seconds for authentication, spends up to three seconds on one candidate handshake, and limits authenticated transfers to 256 MiB, 30 seconds of inactivity and five minutes overall by default. Change the byte limit with `--max-mib` and the overall seconds with `--deadline`. Existing host network policy must allow the connection.
+
+## Stored files and recovery
+
+The receiver probes its destination for hard-link and Windows alternate-stream support before listening. After validating the digest, it writes the Internet zone marker to the staged file and publishes it atomically under the operator-selected name. An existing destination wins a publication race. The receiver fails closed if it cannot mark or publish the file.
+
+Windows releases the staging name on handle close, including after a process crash. Startup never sweeps a directory by filename pattern. For leftovers from **older versions**, stop any receiver using the folder and inspect the particular file before removing it manually. A failure while returning the receipt can leave a valid destination. Compare the destination's SHA-256 with the sender log before retrying with a new name.
+
+## Test and package on Windows
+
+The requirements files lock SHA-256 for the Windows x64 wheels, including transitive and test dependencies. For offline installation add `--no-index --find-links PATH_TO_VERIFIED_WHEELS`. Runtime application code performs no downloads. The tests use OpenSSL from PATH or Git for Windows to create ephemeral loopback-only credentials. Process interruption tests terminate only their own test children. Run from the project folder:
 
 ```bat
-py -3.12 receive.py --bind 127.0.0.1 --port 48120 --output received.dat
+.venv\Scripts\python -m pip install --require-hashes -r requirements-build.txt -r requirements-test.txt
+.venv\Scripts\python -m pip check
+.venv\Scripts\python -m coverage erase
+.venv\Scripts\python -B -m coverage run -m unittest discover -v
+.venv\Scripts\python -B -m coverage run audit/audit_tests.py . -v
+.venv\Scripts\python -B -m coverage run audit/audit_tests2.py . -v
+.venv\Scripts\python -m coverage combine
+.venv\Scripts\python -m coverage report
+.venv\Scripts\python -m PyInstaller LANFileTransfer.spec
 ```
 
-Use an existing, trusted output directory on a filesystem supporting hard links (e.g. NTFS). The receiver creates a temporary file there and publishes it under the chosen name only after verifying the digest. Publication fails if the destination already exists. The peer supplies neither a filename nor a command. The default receive limit is 256 MiB. The operator can change it with `--max-mib`.
+Distribute the complete `dist\LANFileTransfer\` sender folder. The spec uses onedir packaging, disables UPX and excludes unused Qt networking components. Python's SSL and OpenSSL libraries are required. Keep private identities out of the build and distribution. The Windows GitHub Actions workflow runs all three suites and inspects the packaged files on pushes and pull requests.
 
-The receiver waits up to 120 seconds for one connection, then permits 30 seconds of inactivity per socket operation. The sender's timeout applies to connecting and waiting for network progress. A peer that keeps making progress can extend total elapsed time. **Cancel** also works while waiting for a greeting or receipt. Closing the window requests cancellation and waits for its in-process worker. Local filesystem calls can delay cancellation. If a receipt is lost or cancellation occurs near completion, check the destination before retrying.
+## Security boundaries
 
-## Test and build
+The sender opens one connection per explicit transfer. It keeps its logs in memory. The receiver opens one explicitly requested listener and publishes at most one file. Application code never invokes a shell, launches helpers, requests elevation, changes firewall or antivirus settings, scans the LAN, terminates processes, sends telemetry or installs updates.
 
-From this folder, after the source setup above:
+Pairing protects the connection between the two key holders. A compromised endpoint, stolen key or incorrectly verified certificate defeats that trust. A permitted sender can supply harmful content. Mark-of-the-Web informs Windows consumers and may be lost when a file is copied elsewhere. Local filesystem operations can delay timeouts or cancellation. Use local disks to avoid OS-managed network traffic from mapped drives or cloud files. Repeated handshake attempts can exhaust the bounded listening window. The program offers no transfer resume or power-loss durability guarantee. Build inputs, the Windows host and the endpoints remain trusted. The onedir build is unsigned.
 
-```bat
-.venv\Scripts\python.exe -m unittest discover -v
-```
-
-Tests use ephemeral loopback ports, temporary files, a mock TCP peer, the supplied receiver, and offscreen Qt widgets. For just the transport and receiver tests, run `py -3.12 -m unittest -v test_transfer` without installing Qt.
-
-Running the source requires no executable build. To produce an optional Windows onedir sender, run on Windows in a fresh build environment:
-
-```bat
-py -3.12 -m venv .buildenv
-.buildenv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements-build.txt
-.buildenv\Scripts\python.exe -m pip check
-.buildenv\Scripts\python.exe -m PyInstaller --onedir --windowed --noupx --name LANFileTransfer app.py
-```
-
-Distribute the whole `dist\LANFileTransfer\` folder with its libraries. Launch `LANFileTransfer.exe` inside it. The receiver is distributed as source. The build uses Qt Widgets from PySide6-Essentials. Runtime and build dependencies have exact version pins. Pins do not authenticate artifacts or guarantee bit-for-bit reproducible builds. For controlled offline builds, obtain and verify wheels in advance and install with `--no-index --find-links PATH_TO_WHEELS`.
-
-## Protocol and source map
-
-Each connection carries one file. Integers use network byte order. Digest fields are 32 raw bytes.
-
-| Step | Direction | Bytes |
-| --- | --- | --- |
-| Greeting | Receiver to sender | ASCII `LANFILE/1` followed by LF |
-| Size | Sender to receiver | Unsigned 64-bit file size |
-| Contents | Sender to receiver | Exactly that many bytes |
-| Checksum | Sender to receiver | SHA-256 of the contents |
-| Receipt | Receiver to sender | ASCII `OK` plus the verified digest after publication |
-
-`app.py` owns the window and one transfer thread. `transfer.py` validates the endpoint, streams 64 KiB blocks, computes the digest and checks the receipt. `receive.py` owns the explicit foreground listener and all output writes. `test_transfer.py` and `test_gui.py` exercise these paths. Errors close the connection. There are no automatic retries or resume operations.
-
-## Security review and limits
-
-The original checkout includes four console debug binaries in `data/payloads`. Its GUI schedules discovery at startup, checks firewall rules, can elevate to change them and contains a forced process-termination path. Its transfer routine reads the entire input into memory. Its build script uses onefile packaging and includes the data directory. This review covered source behavior. The distributed v1.1 binary was unavailable for binary-to-source comparison, and the reported VirusTotal count does not establish which behavior triggered detection.
-
-The replacement starts with an empty destination and file selection. The sender opens a single outbound connection only after **Send file**. Its logs live in the window's memory. The optional receiver listens only when explicitly launched, accepts one connection and exits. Neither program requests elevation, changes the firewall, invokes commands, scans networks, kills processes, installs persistence, configures antivirus, downloads content, sends telemetry, or executes received data.
-
-- **Peer identity and privacy.** The protocol uses plaintext TCP and an unkeyed digest. A party observing the network can read the file. An active intermediary can replace data and digest or forge a receipt. A reachable client can claim the receiver's single connection. Use endpoints and networks you control. An allowed numeric address can still be routed through a VPN.
-- **Integrity and availability.** A success receipt means the receiver reported matching bytes and published the name. It makes no claim about durable storage after power loss or the file being safe to open. A crash can leave a temporary file. Leave the source stable during transfer. Reads do not take a filesystem snapshot. Slow peers can occupy the receiver and use disk space up to its configured limit.
-- **Host policy and local environment.** Existing network policy must already allow the connection. File selection and output use the user's filesystem permissions. Mapped drives, cloud placeholders, and redirected folders can involve OS-managed network access. Choose ordinary files on local disks for a local-only workflow.
-- **Distribution.** Python, Qt, the packager and the build machine are trust dependencies. A source review or successful build cannot predict antivirus or SmartScreen verdicts. This project makes no antivirus-clean certification.
+The audit findings and verification results are in [REMEDIATION.md](REMEDIATION.md). The wire format is in [PROTOCOL.md](PROTOCOL.md).

@@ -1,2 +1,6 @@
-﻿PySide6-Essentials==6.10.2
-shiboken6==6.10.2
+--require-hashes
+--only-binary=:all:
+# pyside6_essentials-6.10.2-cp39-abi3-win_amd64.whl
+PySide6-Essentials==6.10.2 --hash=sha256:0741018c2b6395038cad4c41775cfae3f13a409e87995ac9f7d89e5b1fb6b22a
+# shiboken6-6.10.2-cp39-abi3-win_amd64.whl
+shiboken6==6.10.2 --hash=sha256:10f3c8c5e1b8bee779346f21c10dbc14cff068f0b0b4e62420c82a6bf36ac2e7

@@ -1,0 +1,11 @@
+[run]
+branch = True
+parallel = True
+include =
+    */app.py
+    */transfer.py
+    */receive.py
+    */transport.py
+
+[report]
+show_missing = True

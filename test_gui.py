@@ -1,16 +1,15 @@
-﻿import os
+import os
 import tempfile
-import time
 import unittest
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtTest import QTest
+
 from PySide6.QtWidgets import QApplication
 
 from app import Window
-from receive import receive
+from audit.fixtures import CLIENT, receive, wait_gui
 from test_transfer import peer
 
 
@@ -18,19 +17,14 @@ class SenderWindowTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app = QApplication.instance() or QApplication([])
+        cls.app.setQuitOnLastWindowClosed(False)
 
     def setUp(self):
         self.window = Window()
+        self.window.identity.setText(str(CLIENT))
         self.window.show()
         self.addCleanup(self.window.close)
         self.window.ip.setText("127.0.0.1")
-
-    def wait_until(self, condition):
-        deadline = time.monotonic() + 5
-        while not condition():
-            if time.monotonic() >= deadline:
-                self.fail("Timed out waiting for window state")
-            QTest.qWait(10)
 
     def test_send_button_to_receipt(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -42,7 +36,7 @@ class SenderWindowTests(unittest.TestCase):
                 self.window.port.setText(str(port))
                 self.window.send.click()
                 self.assertTrue(self.window.stop.isEnabled())
-                self.wait_until(lambda: self.window.worker is None)
+                wait_gui(lambda: self.window.worker is None, self.window.state_changed)
             self.assertEqual(output.read_bytes(), path.read_bytes())
             self.assertEqual(self.window.bar.value(), 100)
             self.assertIn("Receiver confirmed", self.window.status.text())
@@ -53,7 +47,7 @@ class SenderWindowTests(unittest.TestCase):
         with peer(lambda conn: self.assertEqual(conn.recv(1), b"")) as port:
             self.window.port.setText(str(port))
             self.window.send.click()
-            self.wait_until(lambda: "Connected." in self.window.log.toPlainText())
+            wait_gui(lambda: "Waiting for receiver greeting" in self.window.status.text(), self.window.state_changed)
             self.window.close()
-            self.wait_until(lambda: not self.window.isVisible())
+            wait_gui(lambda: not self.window.isVisible(), self.window.state_changed)
             self.assertIsNone(self.window.worker)
