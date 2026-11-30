@@ -1,0 +1,40 @@
+test_audit_hook_no_unrequested_activity (__main__.Egress.test_audit_hook_no_unrequested_activity) ... ok
+test_os_level_idle_process_opens_no_sockets (__main__.Egress.test_os_level_idle_process_opens_no_sockets) ... ok
+test_close_during_transfer_waits_for_worker (__main__.Gui.test_close_during_transfer_waits_for_worker) ... ok
+test_input_validation_fuzz (__main__.Gui.test_input_validation_fuzz) ... ok
+test_rapid_start_cancel_cycles (__main__.Gui.test_rapid_start_cancel_cycles) ... ok
+test_signals_delivered_on_gui_thread_and_single_connection (__main__.Gui.test_signals_delivered_on_gui_thread_and_single_connection) ... ok
+test_status_and_log_render_plain_text (__main__.Gui.test_status_and_log_render_plain_text) ... ok
+test_flood_instead_of_greeting_is_bounded (__main__.HostileReceiver.test_flood_instead_of_greeting_is_bounded) ... ok
+test_oob_byte_does_not_break_valid_transfer (__main__.HostileReceiver.test_oob_byte_does_not_break_valid_transfer)
+A conforming receiver that also emits one TCP urgent byte must not crash the sender. ... ok
+test_partial_greeting_stall_times_out (__main__.HostileReceiver.test_partial_greeting_stall_times_out) ... ok
+test_reset_mid_stream (__main__.HostileReceiver.test_reset_mid_stream) ... ok
+test_source_truncated_grown_or_rewritten_is_detected (__main__.HostileReceiver.test_source_truncated_grown_or_rewritten_is_detected) ... ok
+test_trickling_greeting_is_accepted_and_cancellable (__main__.HostileReceiver.test_trickling_greeting_is_accepted_and_cancellable) ... ok
+test_zero_window_receiver_times_out (__main__.HostileReceiver.test_zero_window_receiver_times_out) ... ok
+test_allow_from_rejects_other_peers_and_keeps_waiting (__main__.ReceiverProcess.test_allow_from_rejects_other_peers_and_keeps_waiting) ... ok
+test_allow_from_validates_address (__main__.ReceiverProcess.test_allow_from_validates_address) ... ok
+test_end_to_end_process (__main__.ReceiverProcess.test_end_to_end_process) ... ok
+test_hostile_size_and_bodies (__main__.ReceiverProcess.test_hostile_size_and_bodies) ... ok
+test_idle_unauthenticated_peer_releases_slot (__main__.ReceiverProcess.test_idle_unauthenticated_peer_releases_slot) ... ok
+test_listening_port_cannot_be_hijacked (__main__.ReceiverProcess.test_listening_port_cannot_be_hijacked)
+CWE-605: on Windows a same-user process can co-bind with SO_REUSEADDR unless ... ok
+test_only_one_connection_then_exit (__main__.ReceiverProcess.test_only_one_connection_then_exit) ... ok
+test_output_claimed_during_transfer_is_not_clobbered (__main__.ReceiverProcess.test_output_claimed_during_transfer_is_not_clobbered) ... ok
+test_rejects_unsafe_bind_addresses (__main__.ReceiverProcess.test_rejects_unsafe_bind_addresses) ... ok
+test_large_file_memory_is_bounded (__main__.Resources.test_large_file_memory_is_bounded) ... ok
+test_no_handle_or_thread_leak_over_many_transfers (__main__.Resources.test_no_handle_or_thread_leak_over_many_transfers) ... ok
+
+----------------------------------------------------------------------
+Ran 25 tests in 33.728s
+
+OK
+
+    [egress] events during Send: ['socket.__new__', 'socket.connect']; invalid-click status: 'Enter a private, link-local or loopback IPv4 address.'
+
+    [hijack] co-bind refused: [WinError 10013] An attempt was made to access a socket in a way forbidden by its access permissions
+
+    [memory] 200 MiB transfer: sender peak 27 MiB, receiver peak 28 MiB
+
+    [leak] handles 301->300, threads 1->1 over 150 transfers

@@ -1,8 +1,8 @@
 # LAN File Transfer
 
-A Windows desktop sender and a one-shot foreground receiver for authenticated local file transfers. Both peers use TLS 1.3 and pin the other's certificate. The sender streams the selected file, shows progress, and waits for a checksum receipt. Neither program runs the transferred content.
+A Windows desktop sender with two transfer modes. **Secure LANFILE/2** is selected at every startup. It uses mutual TLS 1.3, certificate pinning and a checksum receipt from the included one-shot receiver. **Raw TCP compatibility** streams a selected file to an existing plaintext listener. Neither program in this repository runs the transferred content.
 
-## Prepare the two identities
+## Prepare the two identities for secure mode
 
 Use an ordinary user account on each endpoint. Create a new local identity folder that only that user and trusted administrators can access. Keep it outside the source tree. Each folder needs the local certificate (`cert.pem`), its private key (`key.pem`), and the other endpoint's public certificate (`peer.pem`).
 
@@ -27,7 +27,7 @@ openssl x509 -in cert.pem -noout -sha256 -fingerprint
 openssl x509 -in peer.pem -noout -sha256 -fingerprint
 ```
 
-## Send one file
+## Send a file with Secure LANFILE/2
 
 Use Windows x64, CPython 3.12 and a local NTFS output folder. The receiver uses the hash-locked ASN.1 certificate parser and the four source modules `receive.py`, `transfer.py`, `transport.py` and `staging.py`. From the project directory on the receiver:
 
@@ -51,7 +51,17 @@ Enter the receiver's IP and port, choose the sender identity folder and file, th
 
 The sender checks cancellation during network waits and has a five-minute overall deadline. Its network timeout controls individual stalls. Windows can take about two seconds to report connection refusal, so a shorter timeout may expire first. The receiver waits up to 120 seconds for authentication, spends up to three seconds on one candidate handshake, and limits authenticated transfers to 256 MiB, 30 seconds of inactivity and five minutes overall by default. Change the byte limit with `--max-mib` and the overall seconds with `--deadline`. Existing host network policy must allow the connection.
 
-## Stored files and recovery
+## Send a file with Raw TCP compatibility
+
+The GUI requires acknowledgment of the raw TCP warning and authorization for the selected destination before it enables **Send file**. Changing the address, port, file, or mode clears the acknowledgment, as does finishing a transfer. The destination must be a literal loopback, RFC 1918 or IPv4 link-local address. The included `receive.py` speaks LANFILE/2.
+
+On Send, the application opens one TCP connection, writes only the file bytes, and closes its write side to signal end-of-stream. It discards any inbound data until the peer closes its write side. A listener can read through EOF and close without sending a reply. This sequence prevents an unread banner from causing the sender to reset the connection on close.
+
+Raw TCP exposes file contents to the network and does not authenticate the destination. The log records the number of bytes submitted to the local TCP stack and their local SHA-256. Progress reaches 100% only after the sender observes peer EOF and closes the socket. Even then, remote receipt, storage, integrity and execution are unverified.
+
+If the listener keeps its write side open, the sender reports an incomplete shutdown when the network timeout or overall deadline expires. The timeout field controls individual stalls. The five-minute overall deadline and Cancel button also apply while waiting for EOF. A timed-out, reset or cancelled transfer may have delivered some, all or none of the file. Check the destination before retrying. Secure-mode errors never switch the sender to raw TCP.
+
+## Stored files and recovery in secure mode
 
 The receiver probes its destination for hard-link and Windows alternate-stream support before listening. After validating the digest, it writes the Internet zone marker to the staged file and publishes it atomically under the operator-selected name. An existing destination wins a publication race. The receiver fails closed if it cannot mark or publish the file.
 

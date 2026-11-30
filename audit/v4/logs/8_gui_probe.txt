@@ -1,0 +1,12 @@
+PASS starts in secure mode 
+PASS idle GUI network/subprocess activity []
+PASS secure failure reported 'Transfer failed (SSLError): [SSL: WRONG_VERSION_NUMBER] wrong version number (_ssl.c:1011)'
+PASS only TLS record sent to plaintext listener first_bytes=160301 len=1451 marker_leaked=False
+PASS single connect, no retry/fallback [('socket.connect', "(<socket.socket fd=1164, family=2, type=1, proto=0>, ('127.0.0.1', 53036))")]
+PASS mode still secure after failure 
+PASS raw blocked without ack 
+PASS raw GUI exact bytes 118004 bytes
+PASS raw GUI one connect [('socket.connect', "(<socket.socket fd=1160, family=2, type=1, proto=0>, ('127.0.0.1', 53038))")]
+PASS ack cleared after transfer 
+PASS raw log has local sha 
+SUMMARY 11 / 11

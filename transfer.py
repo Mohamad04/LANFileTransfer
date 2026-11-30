@@ -26,13 +26,17 @@ def endpoint(host, port):
     return str(ip), port
 
 
-def send_file(path, host, port, timeout, cancel, log, progress, *, identity, total_timeout=300):
-    address = endpoint(host, port)
+def transfer_deadline(timeout, total_timeout):
     if not 0.05 <= timeout <= 120:
         raise ValueError("Timeout must be between 0.05 and 120 seconds.")
     if not 0.05 <= total_timeout <= 86400:
         raise ValueError("Overall timeout must be between 0.05 and 86400 seconds.")
-    deadline = time.monotonic() + total_timeout
+    return time.monotonic() + total_timeout
+
+
+def send_file(path, host, port, timeout, cancel, log, progress, *, identity, total_timeout=300):
+    address = endpoint(host, port)
+    deadline = transfer_deadline(timeout, total_timeout)
     path = Path(path)
     check_cancel(cancel)
     if not path.is_file():

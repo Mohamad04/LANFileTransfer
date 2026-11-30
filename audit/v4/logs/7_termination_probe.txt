@@ -1,0 +1,13 @@
+PASS 1 never-closing receiver: exact bytes delivered: peer got 2,000,000
+PASS 1 never-closing receiver: timeout reported, no 100%: err=TimeoutError: Timed out waiting for the peer. Raw TCP shutdown incomplete. Remote receipt is unverified. took=1.02s max_progress=98
+PASS 2 continuous flood bounded by overall deadline: took=3.00s flood_sent=3,519,545,344 peak_heap=210,140 err=Overall transfer deadline expired. Raw TCP shutdown incomplete. Remote receipt is unverified.
+PASS 2 flood: python heap bounded: 210,140 bytes
+PASS 3 cancel during drain flood: took=1.00s err=Cancelled
+PASS 4 cancel during silent drain: took=1.12s
+PASS 5 duplex chatty peer (8 MiB inbound while receiving 16 MiB): err=None peer_got=16,777,216 took=0.09s
+PASS 6 single-threaded 256 KiB greeting then read: outcome=exact peer_got=16,777,216 greeting_sent=True took=0.02s
+PASS 6 single-threaded 4096 KiB greeting then read: outcome=exact peer_got=16,777,216 greeting_sent=True took=0.03s
+PASS 7 slow consumer (~800 KiB/s, 1 s timeout): sender=success peer_got=2,000,000/2,000,000 max_progress=100
+PASS 8 banner peer exact + progress/log order: progress_len=32 last_logs=['Submitted 2,000,000 bytes to the local T', 'Waiting for peer EOF. Remote receipt is ', 'Peer EOF observed. Remote receipt and ex']
+PASS 9 reset after full read: reported, not complete: err=ConnectionResetError peer_got=2,000,000 log='Submitted 2,000,000 of 2,000,000 bytes to the local TCP stack before s'
+SUMMARY 12 / 12

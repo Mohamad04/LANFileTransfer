@@ -4,6 +4,7 @@ parallel = True
 include =
     */app.py
     */transfer.py
+    */raw_transfer.py
     */receive.py
     */transport.py
     */staging.py

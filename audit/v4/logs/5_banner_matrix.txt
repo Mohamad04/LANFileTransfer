@@ -1,0 +1,5 @@
+size=  300,000 peer_delay=0.0s rcvbuf=None: exact 5/5  losses=[]
+size=  300,000 peer_delay=0.05s rcvbuf=None: exact 5/5  losses=[]
+size=  300,000 peer_delay=0.2s rcvbuf=None: exact 5/5  losses=[]
+size=4,000,000 peer_delay=0.0s rcvbuf=None: exact 5/5  losses=[]
+size=4,000,000 peer_delay=0.2s rcvbuf=8192: exact 5/5  losses=[]

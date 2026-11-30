@@ -15,3 +15,11 @@ Each endpoint presents its local certificate and proves possession of the corres
 A frame may span TLS records and TCP segments. The implementation streams file contents in blocks of at most 65,536 bytes. Filenames and paths are local to each endpoint. Both endpoints use TLS record integrity. The application digest permits an independent check against the saved file. Cancellation, network failures, invalid frames, oversize inputs and digest mismatch close the connection. An unauthenticated connection consumes at most three seconds of the receiver's 120-second acceptance window. Authenticated framing errors end the one-shot session.
 
 A successful receipt follows checksum verification, a successful flush and close of the staged file, application of Windows ZoneId 3 and no-clobber publication. Losing the receipt leaves the sender uncertain whether publication occurred. Reconcile with the receiver before retrying. A sender cannot remotely select the destination pathname, remove an existing file or trigger execution.
+
+## Separate raw TCP sender mode
+
+The operator explicitly selects this mode and provides a literal local IPv4 address and TCP port. The sender writes only the selected file's bytes on a single connection. An empty file produces zero application bytes. There is no TLS handshake, greeting, length, filename, checksum, mode negotiation or retry.
+
+After local submission, the sender calls `shutdown(SHUT_WR)` to signal EOF. It keeps the read side open, discards unsolicited bytes in a bounded buffer, and closes the socket after receiving peer EOF. This avoids an abortive close with unread input on Windows. The peer can simply close its write side and need not send any application data. The sender never parses inbound bytes as a receipt.
+
+Cancellation, a reset, an inactivity timeout or the overall deadline interrupt shutdown. Inbound traffic cannot extend the overall deadline. The sender reports 100% only after orderly shutdown. The logged byte count and SHA-256 describe local submission. Even peer EOF cannot establish that the other application read, saved, verified or executed the file. The included receiver accepts only authenticated LANFILE/2 connections.

@@ -1,0 +1,13 @@
+PASS A exact 32 MiB bytes: recv=33554432 sha_match=True eof=True
+PASS A socket audit: connects=[('socket.connect', "(<socket.socket fd=596, family=2, type=1, proto=0>, ('127.0.0.1', 58081))")] other_events=[]
+PASS B slow reader exact + bounded heap: recv=33554432 peak_python_heap=154,383 bytes
+PASS C banner peer trial 0: sender_error=None sender_last_log='Peer EOF observed. Remote receipt and execution are unverified.' peer_received=33,554,432/33,554,432 peer_read_error=None
+PASS C banner peer trial 1: sender_error=None sender_last_log='Peer EOF observed. Remote receipt and execution are unverified.' peer_received=33,554,432/33,554,432 peer_read_error=None
+PASS C banner peer trial 2: sender_error=None sender_last_log='Peer EOF observed. Remote receipt and execution are unverified.' peer_received=33,554,432/33,554,432 peer_read_error=None
+PASS C2 control slow drain no banner: peer_received=33,554,432/33,554,432 error=None
+PASS D peer reset surfaces OSError: error=ConnectionResetError log='Submitted 262,144 of 33,554,432 bytes to the local TCP stack before stopping. Re'
+PASS E cancel during stalled write: took=0.56s
+PASS F stall timeout: took=1.00s err=Timed out waiting for the peer.
+PASS G refused: took=2.03s
+PASS H overall deadline vs trickle: took=2.00s err=Overall transfer deadline expired.
+SUMMARY 12 / 12

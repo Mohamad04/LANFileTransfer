@@ -115,12 +115,16 @@ class Channel:
             except BlockingIOError:
                 self.wait(writing, until)
 
+    def send_some(self, view):
+        count = self.perform(self.sock.send, view, writing=True)
+        if not count:
+            raise ConnectionError("Peer closed during send.")
+        return count
+
     def send(self, data):
         view = memoryview(data)
         while view:
-            count = self.perform(self.sock.send, view, writing=True)
-            if not count:
-                raise ConnectionError("Peer closed during send.")
+            count = self.send_some(view)
             view = view[count:]
 
     def read(self, size):

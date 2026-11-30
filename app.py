@@ -6,11 +6,19 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, Signal, Slot
 from PySide6.QtWidgets import (
-    QApplication, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
+    QApplication, QCheckBox, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
     QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QVBoxLayout, QWidget,
 )
 
+from raw_transfer import send_raw_file
 from transfer import Cancelled, endpoint, send_file
+
+RAW_MODE = "Raw TCP compatibility"
+RAW_WARNING = (
+    "Raw TCP is unencrypted and unauthenticated. The destination's identity cannot be verified. "
+    "Successful transmission does not confirm remote receipt or execution. "
+    "Only send trusted files to devices you own or are authorized to use."
+)
 
 
 class Sender(QThread):
@@ -18,21 +26,35 @@ class Sender(QThread):
     percentage = Signal(int)
     outcome = Signal(str)
 
-    def __init__(self, path, ip, port, timeout, identity, parent):
+    def __init__(self, path, ip, port, timeout, identity, parent, *, raw=False):
         super().__init__(parent)
         self.args = path, ip, port, timeout
         self.identity = identity
+        self.raw = raw
         self.cancel = threading.Event()
 
     def run(self):
         try:
-            send_file(*self.args, self.cancel, self.message.emit, self.percentage.emit, identity=self.identity)
+            args = (*self.args, self.cancel, self.message.emit, self.percentage.emit)
+            if self.raw:
+                send_raw_file(*args)
+                result = "Submitted to the local TCP stack. Peer EOF observed. Remote receipt and execution are unverified."
+            else:
+                send_file(*args, identity=self.identity)
+                result = "Complete. Receiver confirmed the checksum."
         except Cancelled as exc:
             self.outcome.emit(str(exc))
         except Exception as exc:
-            self.outcome.emit(f"Transfer failed ({type(exc).__name__}): {exc}")
+            if self.raw and isinstance(exc, ConnectionRefusedError):
+                self.outcome.emit(f"Raw TCP connection refused. {exc}")
+            elif self.raw and isinstance(exc, TimeoutError):
+                self.outcome.emit(f"Raw TCP transfer timed out. {exc}")
+            elif self.raw and isinstance(exc, OSError):
+                self.outcome.emit(f"Raw TCP transfer interrupted. {exc}")
+            else:
+                self.outcome.emit(f"Transfer failed ({type(exc).__name__}): {exc}")
         else:
-            self.outcome.emit("Complete. Receiver confirmed the checksum.")
+            self.outcome.emit(result)
 
 
 class Window(QWidget):
@@ -52,6 +74,9 @@ class Window(QWidget):
         layout.addWidget(title)
         form = QFormLayout()
         form.setSpacing(10)
+        self.mode = QComboBox()
+        self.mode.addItems(["Secure LANFILE/2", RAW_MODE])
+        form.addRow("Transfer mode", self.mode)
         self.ip = QLineEdit()
         self.ip.setPlaceholderText("e.g. 192.168.1.20")
         self.port = QLineEdit()
@@ -73,6 +98,14 @@ class Window(QWidget):
         form.addRow("TLS identity", credentials)
         form.addRow("Network timeout", self.timeout)
         layout.addLayout(form)
+        self.raw_notice = QLabel(RAW_WARNING)
+        self.raw_notice.setObjectName("rawWarning")
+        self.raw_notice.setWordWrap(True)
+        self.raw_notice.hide()
+        layout.addWidget(self.raw_notice)
+        self.raw_ack = QCheckBox("I understand these limitations and am authorized to send to this destination.")
+        self.raw_ack.hide()
+        layout.addWidget(self.raw_ack)
         row = QHBoxLayout()
         self.path = QLineEdit()
         self.path.setReadOnly(True)
@@ -104,6 +137,30 @@ class Window(QWidget):
         self.log.setReadOnly(True)
         self.log.setMaximumBlockCount(400)
         layout.addWidget(self.log)
+        self.mode.currentTextChanged.connect(self.mode_changed)
+        self.raw_ack.toggled.connect(self.update_send_enabled)
+        for field in (self.ip, self.port, self.path):
+            field.textChanged.connect(self.clear_ack)
+
+    @Slot()
+    def clear_ack(self):
+        self.raw_ack.setChecked(False)
+
+    @Slot()
+    def update_send_enabled(self):
+        authorized = self.mode.currentText() != RAW_MODE or self.raw_ack.isChecked()
+        self.send.setEnabled(self.worker is None and authorized)
+
+    @Slot(str)
+    def mode_changed(self, mode):
+        raw = mode == RAW_MODE
+        self.raw_notice.setVisible(raw)
+        self.raw_ack.setVisible(raw)
+        self.clear_ack()
+        self.path.setPlaceholderText("Choose a local ELF file" if raw else "Choose a local file")
+        self.bar.setValue(0)
+        self.status.setText("Ready")
+        self.set_busy(self.worker is not None)
 
     @Slot()
     def choose_identity(self):
@@ -113,7 +170,11 @@ class Window(QWidget):
 
     @Slot()
     def choose(self):
-        name, _ = QFileDialog.getOpenFileName(self, "Select a local file")
+        if self.mode.currentText() == RAW_MODE:
+            name, _ = QFileDialog.getOpenFileName(self, "Select a local ELF file", "",
+                                                   "ELF files (*.elf);;All files (*)")
+        else:
+            name, _ = QFileDialog.getOpenFileName(self, "Select a local file")
         if name:
             self.path.setText(name)
 
@@ -132,18 +193,22 @@ class Window(QWidget):
     def start(self):
         if self.worker:
             return
+        raw = self.mode.currentText() == RAW_MODE
         try:
             if not self.port.text().strip().isascii() or not self.port.text().strip().isdigit():
                 raise ValueError("Enter a numeric TCP port from 1 to 65535.")
             host, port = endpoint(self.ip.text(), int(self.port.text()))
             if not self.path.text():
                 raise ValueError("Choose a local file first.")
-            if not self.identity.text().strip():
+            if raw and not self.raw_ack.isChecked():
+                raise ValueError("Acknowledge the raw TCP warning and authorize this destination before sending.")
+            if not raw and not self.identity.text().strip():
                 raise ValueError("Choose your TLS identity folder.")
         except ValueError as exc:
             self.report(str(exc))
             return
-        self.worker = Sender(Path(self.path.text()), host, port, self.timeout.value(), self.identity.text(), self)
+        self.worker = Sender(Path(self.path.text()), host, port, self.timeout.value(),
+                             self.identity.text(), self, raw=raw)
         self.worker.message.connect(self.report)
         self.worker.percentage.connect(self.bar.setValue)
         self.worker.outcome.connect(self.report)
@@ -153,8 +218,12 @@ class Window(QWidget):
         self.worker.start()
 
     def set_busy(self, busy):
-        for widget in (self.ip, self.port, self.timeout, self.identity, self.identity_button, self.browse, self.send):
+        for widget in (self.mode, self.ip, self.port, self.timeout, self.browse, self.raw_ack):
             widget.setEnabled(not busy)
+        self.update_send_enabled()
+        use_identity = not busy and self.mode.currentText() != RAW_MODE
+        self.identity.setEnabled(use_identity)
+        self.identity_button.setEnabled(use_identity)
         self.stop.setEnabled(busy)
 
     @Slot()
@@ -162,6 +231,7 @@ class Window(QWidget):
         self.worker.wait()
         self.worker.deleteLater()
         self.worker = None
+        self.clear_ack()
         self.set_busy(False)
         if self.closing:
             self.close()
@@ -186,7 +256,8 @@ class Window(QWidget):
 STYLE = """
 QWidget { background: #141923; color: #e8edf4; font: 10pt 'Segoe UI'; }
 QLabel#title { font-size: 22pt; font-weight: bold; }
-QLineEdit, QSpinBox, QPlainTextEdit, QProgressBar {
+QLabel#rawWarning { color: #ffdc9a; border-left: 3px solid #ffbc55; padding: 6px; }
+QComboBox, QLineEdit, QSpinBox, QPlainTextEdit, QProgressBar {
     background: #202837; border: 1px solid #53617a; padding: 6px; border-radius: 5px;
 }
 QLineEdit:focus, QPlainTextEdit:focus { border-color: #87c6ff; }

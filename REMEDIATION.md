@@ -1,5 +1,22 @@
 # Security audit remediation
 
+## Third independent audit — raw TCP data loss on close
+
+On Windows, closing the raw socket with an unread greeting could reset the connection and discard file bytes already queued locally. Before the fix, the independent banner matrix reproduced total loss in all ten 300,000-byte transfers with a 50 ms or 200 ms reader delay. The raw sender now half-closes for writing and drains unsolicited bytes until peer EOF, with the existing cancellation, stall timeout and overall deadline. A shutdown failure leaves the progress bar below 100% even if all bytes were submitted locally.
+
+After the fix the same matrix observed full byte counts in all 25 trials. The separate raw probe verified the receiver's SHA-256 in all three 32 MiB banner trials. These checks use a controlled receiver to establish the bytes received. Raw-mode users have only the local digest and TCP shutdown status. The original [audit report](audit/v3/REPORT.md) and [probe scripts](audit/v3/probes) are preserved. To repeat the two integrity checks from the project directory on Windows:
+
+```bat
+.venv\Scripts\python -I -B audit/v3/probes/banner_matrix.py .
+.venv\Scripts\python -I -B audit/v3/probes/raw_probe.py .
+```
+
+Local Windows verification on CPython 3.12.16 passed all 115 existing tests and six new regressions (40 project, 25 and 19 first-audit, 37 second-audit). There were zero failures or skips. Combined statement and branch coverage was 91.2% across production code and 97.7% for `raw_transfer.py`. The new cases cover a delayed reader with unsolicited data, a peer that keeps writing open, cancellation during shutdown, a reset after submission, the overall deadline during continuous inbound data, and GUI status on shutdown timeout. This verification covers the Python application and controlled loopback peers. The packaged executable results in the archived report predate the fix.
+
+## Raw TCP GUI authorization
+
+The sender starts in secure mode. In raw mode the GUI displays the plaintext and peer-identity warning and requires explicit authorization before creating a worker. Editing the address, port or file, switching modes, or finishing a transfer clears authorization. The checkbox records the operator's decision. It cannot authenticate the device or confirm delivery. The independent audit results below cover LANFILE/2.
+
 ## Second independent audit
 
 The second audit reviewed commit `f453b02`. This remediation was applied over `90ee356`. LANFILE/2 framing, the mutual TLS requirement, exact certificate pins, IP SAN checks, SHA-256 receipts and atomic no-overwrite publication are preserved.

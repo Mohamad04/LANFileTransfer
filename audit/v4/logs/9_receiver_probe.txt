@@ -1,0 +1,8 @@
+receiver: Waiting on 127.0.0.1:53040 for an authenticated sender.
+raw attempt 0: ConnectionResetError
+raw attempt 1: ConnectionResetError
+raw attempt 2: ConnectionResetError
+output exists after raw attempts: False | staging leftovers: []
+receiver exit: 0 | Rejected 127.0.0.1 (TLS handshake failed). / Rejected 127.0.0.1 (TLS handshake failed). / Rejected 127.0.0.1 (TLS handshake failed). / Authenticated 127.0.0.1 / Saved <TEMP>\tmpdir\received.bin / SHA-256 97381a0c50692ec1e989b30d02d4f9365bd97bcb70e75cdf6459dfe44478b765
+secure transfer after raw noise exact: True
+MOTW: b'[ZoneTransfer]\r\nZoneId=3\r\n'
