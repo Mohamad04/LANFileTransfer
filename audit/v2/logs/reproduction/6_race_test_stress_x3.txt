@@ -1,0 +1,57 @@
+===== stress run 1 (under coverage, subprocess patching)
+test_LOCAL_RACE_staging_file_writable_by_other_process (__main__.FileSystem.test_LOCAL_RACE_staging_file_writable_by_other_process)
+Another local process that can open files in the output folder rewrites the staging file after the ... FAIL
+
+======================================================================
+FAIL: test_LOCAL_RACE_staging_file_writable_by_other_process (__main__.FileSystem.test_LOCAL_RACE_staging_file_writable_by_other_process)
+Another local process that can open files in the output folder rewrites the staging file after the
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<REPO>\audit\v2\tests\audit_r2.py", line 530, in test_LOCAL_RACE_staging_file_writable_by_other_process
+    self.assertEqual(published, self.data, "published file differs from the verified, receipted digest")
+AssertionError: b'TAMPERED-BY-LOCAL-PROCESSt\xaeE\xa1\xb0\x[289003277 chars]\x12' != b'\xef\r\xd3"@\x15\xd8\xfe\xebB\xdah\x0f\xf[289003323 chars]\x12' : published file differs from the verified, receipted digest
+
+----------------------------------------------------------------------
+Ran 1 test in 5.975s
+
+FAILED (failures=1)
+
+    [race] helper OPENED; receiver exit=0, reported digest matches sender=True; published file intact=False; starts with b'TAMPERED-BY-LOCAL-PROCESS'
+===== stress run 2 (under coverage, subprocess patching)
+test_LOCAL_RACE_staging_file_writable_by_other_process (__main__.FileSystem.test_LOCAL_RACE_staging_file_writable_by_other_process)
+Another local process that can open files in the output folder rewrites the staging file after the ... FAIL
+
+======================================================================
+FAIL: test_LOCAL_RACE_staging_file_writable_by_other_process (__main__.FileSystem.test_LOCAL_RACE_staging_file_writable_by_other_process)
+Another local process that can open files in the output folder rewrites the staging file after the
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<REPO>\audit\v2\tests\audit_r2.py", line 530, in test_LOCAL_RACE_staging_file_writable_by_other_process
+    self.assertEqual(published, self.data, "published file differs from the verified, receipted digest")
+AssertionError: b'TAMPERED-BY-LOCAL-PROCESSK\xca3\x9a\x0eP\[289011278 chars]\x82' != b'\xaa\x9d-\xf70\xb5T\x96n\xbb\x16Mj\x9d\xd[289011329 chars]\x82' : published file differs from the verified, receipted digest
+
+----------------------------------------------------------------------
+Ran 1 test in 7.006s
+
+FAILED (failures=1)
+
+    [race] helper OPENED; receiver exit=0, reported digest matches sender=True; published file intact=False; starts with b'TAMPERED-BY-LOCAL-PROCESS'
+===== stress run 3 (under coverage, subprocess patching)
+test_LOCAL_RACE_staging_file_writable_by_other_process (__main__.FileSystem.test_LOCAL_RACE_staging_file_writable_by_other_process)
+Another local process that can open files in the output folder rewrites the staging file after the ... FAIL
+
+======================================================================
+FAIL: test_LOCAL_RACE_staging_file_writable_by_other_process (__main__.FileSystem.test_LOCAL_RACE_staging_file_writable_by_other_process)
+Another local process that can open files in the output folder rewrites the staging file after the
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<REPO>\audit\v2\tests\audit_r2.py", line 530, in test_LOCAL_RACE_staging_file_writable_by_other_process
+    self.assertEqual(published, self.data, "published file differs from the verified, receipted digest")
+AssertionError: b'TAMPERED-BY-LOCAL-PROCESS\x8d\xfb\x0e\xd4[289044653 chars]\xee' != b'\x92\x1b\xa4\x9a\x05\t\xe6\xfcT!\xb1y~\xa[289044699 chars]\xee' : published file differs from the verified, receipted digest
+
+----------------------------------------------------------------------
+Ran 1 test in 6.717s
+
+FAILED (failures=1)
+
+    [race] helper OPENED; receiver exit=0, reported digest matches sender=True; published file intact=False; starts with b'TAMPERED-BY-LOCAL-PROCESS'

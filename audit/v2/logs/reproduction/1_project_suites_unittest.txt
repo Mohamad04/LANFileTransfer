@@ -1,0 +1,35 @@
+test_close_cancels_and_releases_worker (test_gui.SenderWindowTests.test_close_cancels_and_releases_worker) ... ok
+test_send_button_to_receipt (test_gui.SenderWindowTests.test_send_button_to_receipt) ... ok
+test_mark_survives_publication (test_security.SecurityRegressions.test_mark_survives_publication) ... ok
+test_preflight_failures_leave_folder_clean (test_security.SecurityRegressions.test_preflight_failures_leave_folder_clean) ... ok
+test_receiver_deadline_discards_partial_file (test_security.SecurityRegressions.test_receiver_deadline_discards_partial_file) ... ok
+test_receiver_name_must_match_address (test_security.SecurityRegressions.test_receiver_name_must_match_address) ... ok
+test_total_deadline_despite_peer_progress (test_security.SecurityRegressions.test_total_deadline_despite_peer_progress) ... ok
+test_winsock_errors (test_security.SecurityRegressions.test_winsock_errors) ... ok
+test_would_block_retries_without_extending_timeout (test_security.SecurityRegressions.test_would_block_retries_without_extending_timeout) ... ok
+test_bad_greeting (test_transfer.Transfers.test_bad_greeting) ... ok
+test_bad_receipt (test_transfer.Transfers.test_bad_receipt) ... ok
+test_cancel_during_stream (test_transfer.Transfers.test_cancel_during_stream) ... ok
+test_cancel_wait (test_transfer.Transfers.test_cancel_wait) ... ok
+test_empty_file (test_transfer.Transfers.test_empty_file) ... ok
+test_invalid_input (test_transfer.Transfers.test_invalid_input) ... ok
+test_missing_receipt (test_transfer.Transfers.test_missing_receipt) ... ok
+test_mock_peer_checks_entire_wire_format (test_transfer.Transfers.test_mock_peer_checks_entire_wire_format) ... ok
+test_preserves_existing_output (test_transfer.Transfers.test_preserves_existing_output) ... ok
+test_receiver_rejects_damage_truncation_and_oversize (test_transfer.Transfers.test_receiver_rejects_damage_truncation_and_oversize) ... ok
+test_reference_receiver (test_transfer.Transfers.test_reference_receiver) ... ok
+test_refusal (test_transfer.Transfers.test_refusal) ... ok
+test_timeout_waiting_for_peer (test_transfer.Transfers.test_timeout_waiting_for_peer) ... ok
+
+----------------------------------------------------------------------
+Ran 22 tests in 5.477s
+
+OK
+Connecting to 127.0.0.1:51527
+Connected. Authenticating receiver.
+Authenticated. Waiting for receiver greeting.
+Sent 7 bytes. SHA-256 50d858e0985ecc7f60418aaf0cc5ab587f42c2570a884095a9e8ccacd0f6545c
+Waiting for checksum receipt.
+Connecting to 127.0.0.1:51533
+Connected. Authenticating receiver.
+Authenticated. Waiting for receiver greeting.

@@ -2,14 +2,17 @@
 import argparse
 import hashlib
 import os
+import select
 import socket
+import ssl
 import struct
 import tempfile
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 from transfer import CHUNK, HELLO, endpoint
-from transport import Identity
+from transport import Channel, Identity
 
 ACCEPT_SECONDS = 120
 ZONE = b"[ZoneTransfer]\r\nZoneId=3\r\n"
@@ -44,12 +47,13 @@ def preflight(output):
         raise ValueError("This receiver requires Windows and an NTFS-compatible output folder.")
     if output.is_reserved() or ":" in str(output.relative_to(output.anchor)) or os.path.lexists(output):
         raise ValueError("Choose a new, ordinary output filename.")
+    from staging import staging_file
     # Probe both publication and the marker through the published name.
     with tempfile.TemporaryDirectory(dir=output.parent) as folder:
         link = Path(folder, "published")
-        with tempfile.NamedTemporaryFile(dir=folder) as probe:
-            mark_download(probe.name)
-            os.link(probe.name, link)
+        with staging_file(folder) as (path, probe):
+            mark_download(path)
+            os.link(path, link)
         if Path(str(link) + ":Zone.Identifier").read_bytes() != ZONE:
             raise ValueError("Output filesystem does not preserve Mark-of-the-Web.")
 
@@ -64,7 +68,8 @@ def receive_content(channel, output, limit):
         raise ValueError(f"File exceeds the {limit:,}-byte receiver limit.")
     digest = hashlib.sha256()
     # Windows removes this random name when the last handle closes, even on process death.
-    with tempfile.NamedTemporaryFile(dir=output.parent, prefix=".lanfile-") as temp:
+    from staging import staging_file
+    with staging_file(output.parent) as (path, temp):
         remaining = size
         while remaining:
             block = channel.read(min(CHUNK, remaining))
@@ -74,45 +79,122 @@ def receive_content(channel, output, limit):
         if channel.read(32) != digest.digest():
             raise ValueError("Checksum mismatch. Transfer discarded.")
         temp.flush()
-        mark_download(temp.name)
+        mark_download(path)
         channel.remaining(channel.deadline)
-        os.link(temp.name, output)
+        os.link(path, output)
     channel.send(b"OK" + digest.digest())
     return digest.hexdigest()
 
 
-def listen(address, output, limit, identity, allowed, seconds):
+# Bounds apply before certificate authentication, including idle TCP connections.
+MAX_PENDING = 16
+MAX_PER_ADDRESS = 8
+MAX_ACCEPTS_PER_SECOND = 64
+
+
+@dataclass
+class Candidate:
+    ip: str
+    auth_end: float
+    end: float
+    started: bool = False
+
+
+def make_room(pending, ip):
+    same_address = [s for s, candidate in pending.items() if candidate.ip == ip]
+    if len(same_address) >= MAX_PER_ADDRESS:
+        pool = same_address
+    elif len(pending) >= MAX_PENDING:
+        pool = pending
+    else:
+        return True
+    # Prefer a fresh candidate to the oldest socket that has sent no TLS data.
+    idle = next((s for s in pool if not pending[s].started), None)
+    if idle is None:
+        return False
+    del pending[idle]
+    idle.close()
+    return True
+
+
+def admit(server, identity, allowed, seconds):
     accept_end = time.monotonic() + ACCEPT_SECONDS
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
-        server.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        server.bind(address)
-        server.listen(4)
-        print(f"Waiting on {address[0]}:{address[1]} for an authenticated sender.", flush=True)
+    pending = {}
+    next_accept = 0.0
+    logged = 0
+
+    def reject(ip, reason):
+        nonlocal logged
+        if logged < 12:
+            print(f"Rejected {ip} ({reason}).", flush=True)
+            logged += 1
+
+    try:
         while time.monotonic() < accept_end:
-            server.settimeout(min(0.5, max(0.001, accept_end - time.monotonic())))
+            # One nonblocking TLS step per candidate per round. Slow peers
+            # cannot block the listener or allocate worker threads.
+            for sock, candidate in list(pending.items()):
+                try:
+                    if time.monotonic() >= candidate.auth_end:
+                        raise TimeoutError("Handshake deadline")
+                    if not candidate.started:
+                        if not select.select([sock], [], [], 0)[0]:
+                            continue
+                        candidate.started = True
+                    sock.do_handshake()
+                    identity.verify_peer(sock)
+                except (ssl.SSLWantReadError, ssl.SSLWantWriteError):
+                    continue
+                except OSError:
+                    sock.close()
+                    del pending[sock]
+                    reject(candidate.ip, "TLS handshake failed")
+                else:
+                    del pending[sock]
+                    return sock, candidate.ip, candidate.end
+
+            now = time.monotonic()
+            if now < next_accept:
+                time.sleep(max(0, min(next_accept, accept_end) - now))
+                continue
+            server.settimeout(min(0.02 if pending else 0.25, max(0.001, accept_end - now)))
             try:
-                conn, peer = server.accept()
+                raw, (ip, _) = server.accept()
             except TimeoutError:
                 continue
-            with conn:
-                if allowed and peer[0] != allowed:
-                    print(f"Rejected {peer[0]} (address filter).", flush=True)
+            next_accept = time.monotonic() + 1 / MAX_ACCEPTS_PER_SECOND
+            with raw:
+                if allowed and ip != allowed:
+                    reject(ip, "address filter")
+                    continue
+                if not make_room(pending, ip):
+                    reject(ip, "authentication capacity")
+                    continue
+                raw.setblocking(False)
+                try:
+                    sock = identity.context.wrap_socket(raw, server_side=True, do_handshake_on_connect=False)
+                except OSError:
+                    reject(ip, "TLS setup failed")
                     continue
                 now = time.monotonic()
                 end = now + seconds
-                authenticated = False
-                try:
-                    with identity.open(conn, 3, min(accept_end, end, now + 3)) as channel:
-                        authenticated = True
-                        channel.timeout = 30
-                        channel.deadline = end
-                        print(f"Authenticated {peer[0]}:{peer[1]}", flush=True)
-                        return receive_content(channel, output, limit)
-                except OSError:
-                    if authenticated:
-                        raise
-                    print(f"Rejected {peer[0]} (TLS handshake failed).", flush=True)
+                pending[sock] = Candidate(ip, min(accept_end, end, now + 3), end)
+    finally:
+        for sock in pending:
+            sock.close()
     raise TimeoutError("Timed out waiting for an authenticated sender.")
+
+
+def listen(address, output, limit, identity, allowed, seconds):
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
+        server.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        server.bind(address)
+        server.listen(MAX_PENDING)
+        print(f"Waiting on {address[0]}:{address[1]} for an authenticated sender.", flush=True)
+        sock, ip, end = admit(server, identity, allowed, seconds)
+    with sock:
+        print(f"Authenticated {ip}", flush=True)
+        return receive_content(Channel(sock, 30, end), output, limit)
 
 
 def main():

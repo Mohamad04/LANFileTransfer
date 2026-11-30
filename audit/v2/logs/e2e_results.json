@@ -1,0 +1,32 @@
+﻿{
+    "A_positive_5MB":  {
+                           "pass":  true,
+                           "status":  "Complete. Receiver confirmed the checksum.",
+                           "progress":  100,
+                           "identical":  true,
+                           "zone_identifier":  "[ZoneTransfer]|ZoneId=3",
+                           "receiver_exit":  0,
+                           "exe_exit_on_close":  0,
+                           "receiver_stdout":  "Waiting on 127.0.0.1:65241 for an authenticated sender.\r\nAuthenticated 127.0.0.1:65244\r\nSaved \u003cTMP\u003e\\rx\\small.out\r\nSHA-256 8811ad7bb9906f386a64dbbdc921dc26595b95a9a26d7aca244aa7547a8154ce\r\n",
+                           "log":  "01:28:40  Connecting to 127.0.0.1:65241\n01:28:40  Connected. Authenticating receiver.\n01:28:40  Authenticated. Waiting for receiver greeting.\n01:28:40  Sent 5,000,000 bytes. SHA-256 8811ad7bb9906f386a64dbbdc921dc26595b95a9a26d7aca244aa7547a8154ce\n01:28:40  Waiting for checksum receipt.\n01:28:40  Complete. Receiver confirmed the checksum."
+                       },
+    "B_attacker_certificate":  {
+                                   "pass":  true,
+                                   "status":  "Transfer failed (SSLCertVerificationError): [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate (_ssl.c:1011)",
+                                   "progress":  0,
+                                   "attacker_observed":  "READY\r\nAPP_BYTES 0\r\nERROR SSLError: [SSL: TLSV1_ALERT_UNKNOWN_CA] tlsv1 alert unknown ca (_ssl.c:1011)\r\n"
+                               },
+    "C_400MiB_connection_audit":  {
+                                      "pass":  true,
+                                      "status":  "Complete. Receiver confirmed the checksum.",
+                                      "identical":  true,
+                                      "tcp_endpoints_before_send":  0,
+                                      "tcp_seen":  "65248-\u003e127.0.0.1:65247 [Established]; 65248-\u003e0.0.0.0:0 [Bound]",
+                                      "receiver_port":  65247
+                                  },
+    "rx_dir_after":  [
+                         "big.out",
+                         "small.out"
+                     ],
+    "summary":  "3/3 scenarios passed"
+}

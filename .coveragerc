@@ -6,6 +6,7 @@ include =
     */transfer.py
     */receive.py
     */transport.py
+    */staging.py
 
 [report]
 show_missing = True

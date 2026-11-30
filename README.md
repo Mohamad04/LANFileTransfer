@@ -29,10 +29,12 @@ openssl x509 -in peer.pem -noout -sha256 -fingerprint
 
 ## Send one file
 
-Use Windows x64, CPython 3.12 and a local NTFS output folder. The receiver only needs Python and `receive.py`, `transfer.py` and `transport.py`. From their directory on the receiver:
+Use Windows x64, CPython 3.12 and a local NTFS output folder. The receiver uses the hash-locked ASN.1 certificate parser and the four source modules `receive.py`, `transfer.py`, `transport.py` and `staging.py`. From the project directory on the receiver:
 
 ```bat
-py -3.12 receive.py --bind 192.168.1.20 --port 48120 --identity C:\identities\receiver --allow-from 192.168.1.10 --output C:\Transfers\received.dat
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install --require-hashes -r requirements-receiver.txt
+.venv\Scripts\python receive.py --bind 192.168.1.20 --port 48120 --identity C:\identities\receiver --allow-from 192.168.1.10 --output C:\Transfers\received.dat
 ```
 
 Set the addresses to your own endpoints. Use a new output filename in an existing trusted directory. The optional `--allow-from` restricts connections to one literal local IPv4 address. The pinned sender certificate is mandatory with or without the address filter.
@@ -53,7 +55,7 @@ The sender checks cancellation during network waits and has a five-minute overal
 
 The receiver probes its destination for hard-link and Windows alternate-stream support before listening. After validating the digest, it writes the Internet zone marker to the staged file and publishes it atomically under the operator-selected name. An existing destination wins a publication race. The receiver fails closed if it cannot mark or publish the file.
 
-Windows releases the staging name on handle close, including after a process crash. Startup never sweeps a directory by filename pattern. For leftovers from **older versions**, stop any receiver using the folder and inspect the particular file before removing it manually. A failure while returning the receipt can leave a valid destination. Compare the destination's SHA-256 with the sender log before retrying with a new name.
+The staging file is created with a protected owner-only DACL, which the published hard link also carries. Its original handle denies new write and delete opens through publication. Choose an output folder whose directory entries only trusted users can change. Windows releases the staging name on handle close, including after a process crash. Startup never sweeps a directory by filename pattern. For leftovers from **older versions**, stop any receiver using the folder and inspect the particular file before removing it manually. A failure while returning the receipt can leave a valid destination. Compare the destination's SHA-256 with the sender log before retrying with a new name.
 
 ## Test and package on Windows
 
@@ -66,17 +68,20 @@ The requirements files lock SHA-256 for the Windows x64 wheels, including transi
 .venv\Scripts\python -B -m coverage run -m unittest discover -v
 .venv\Scripts\python -B -m coverage run audit/audit_tests.py . -v
 .venv\Scripts\python -B -m coverage run audit/audit_tests2.py . -v
+.venv\Scripts\python -I -B -m coverage run audit/audit_r2.py . -v
 .venv\Scripts\python -m coverage combine
 .venv\Scripts\python -m coverage report
 .venv\Scripts\python -m PyInstaller LANFileTransfer.spec
 ```
 
-Distribute the complete `dist\LANFileTransfer\` sender folder. The spec uses onedir packaging, disables UPX and excludes unused Qt networking components. Python's SSL and OpenSSL libraries are required. Keep private identities out of the build and distribution. The Windows GitHub Actions workflow runs all three suites and inspects the packaged files on pushes and pull requests.
+Distribute the complete `dist\LANFileTransfer\` sender folder. The spec uses onedir packaging, disables UPX and excludes unused Qt networking components. Python's SSL and OpenSSL libraries are required. Keep private identities out of the build and distribution. The Windows GitHub Actions workflow runs all four active suites and inspects the packaged files on pushes and pull requests.
 
 ## Security boundaries
 
 The sender opens one connection per explicit transfer. It keeps its logs in memory. The receiver opens one explicitly requested listener and publishes at most one file. Application code never invokes a shell, launches helpers, requests elevation, changes firewall or antivirus settings, scans the LAN, terminates processes, sends telemetry or installs updates.
 
-Pairing protects the connection between the two key holders. A compromised endpoint, stolen key or incorrectly verified certificate defeats that trust. A permitted sender can supply harmful content. Mark-of-the-Web informs Windows consumers and may be lost when a file is copied elsewhere. Local filesystem operations can delay timeouts or cancellation. Use local disks to avoid OS-managed network traffic from mapped drives or cloud files. Repeated handshake attempts can exhaust the bounded listening window. The program offers no transfer resume or power-loss durability guarantee. Build inputs, the Windows host and the endpoints remain trusted. The onedir build is unsigned.
+Pairing protects the connection between the two key holders. A compromised endpoint, stolen key or incorrectly verified certificate defeats that trust. A permitted sender can supply harmful content. Mark-of-the-Web informs Windows consumers and may be lost when a file is copied elsewhere. Local filesystem operations can delay timeouts or cancellation. Use local disks to avoid OS-managed network traffic from mapped drives or cloud files. The receiver services up to 16 concurrent TLS handshakes, at most eight per source IPv4 address, and accepts up to 64 candidates per second for 120 seconds. Only the first authenticated peer starts a transfer. A host sharing your address can fill its allowance, and multiple sources can exhaust the global slots, TCP backlog or network bandwidth. The optional address filter runs before TLS allocation. It cannot guarantee availability. The program offers no transfer resume or power-loss durability guarantee. Build inputs, the Windows host and the endpoints remain trusted. The onedir build is unsigned.
 
 The audit findings and verification results are in [REMEDIATION.md](REMEDIATION.md). The wire format is in [PROTOCOL.md](PROTOCOL.md).
+
+The original second audit is archived in [audit/v2](audit/v2/README.md). Its historical assertions explicitly require three pre-fix behaviors. The active round-two suite preserves the scenarios and checks the remediated outcomes, including a witnessed Windows sharing violation. CI verifies the pinned CPython 3.12.16 archive and pip 26.2.2 wheel before testing.

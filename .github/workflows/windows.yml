@@ -16,13 +16,19 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
-        with:
-          python-version: '3.12'
-          architecture: x64
+      - name: Create environment with pinned Windows CPython 3.12.16
+        shell: pwsh
+        run: |
+          $url = 'https://github.com/astral-sh/python-build-standalone/releases/download/20261026/cpython-3.12.16%2B20261026-x86_64-pc-windows-msvc-install_only.tar.gz'
+          $archive = Join-Path $env:RUNNER_TEMP 'cpython.tar.gz'
+          Invoke-WebRequest $url -OutFile $archive
+          if ((Get-FileHash $archive).Hash -ne '590dfcbe3a34c07301e6332e13e2188b98655cd072b08afa45a7998dc4c22bc5') { throw 'Python archive hash mismatch' }
+          tar -xf $archive -C $env:RUNNER_TEMP
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & "$env:RUNNER_TEMP/python/python.exe" -m venv .venv
 
-      - name: Create isolated environment
-        run: python -m venv .venv
+      - name: Pin pip
+        run: .venv/Scripts/python.exe -m pip install --require-hashes -r requirements-toolchain.txt
 
       - name: Install locked dependencies
         run: .venv/Scripts/python.exe -m pip install --require-hashes -r requirements-build.txt -r requirements-test.txt
@@ -39,11 +45,14 @@ jobs:
       - name: Run independent audit tests 2
         run: .venv/Scripts/python.exe -B -m coverage run audit/audit_tests2.py . -v
 
+      - name: Run second independent audit with remediation assertions
+        run: .venv/Scripts/python.exe -I -B -m coverage run audit/audit_r2.py . -v
+
       - name: Combine coverage
         run: .venv/Scripts/python.exe -m coverage combine
 
       - name: Coverage report
-        run: .venv/Scripts/python.exe -m coverage report
+        run: .venv/Scripts/python.exe -m coverage report --fail-under=85
 
       - name: Build executable
         run: .venv/Scripts/python.exe -m PyInstaller LANFileTransfer.spec

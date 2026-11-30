@@ -1,0 +1,69 @@
+test_authenticated_trickle_bounded_by_deadline (__main__.DenialOfService.test_authenticated_trickle_bounded_by_deadline) ... ok
+test_slow_handshake_cut_at_three_seconds (__main__.DenialOfService.test_slow_handshake_cut_at_three_seconds) ... ok
+test_unauthenticated_flood_starves_legitimate_sender (__main__.DenialOfService.test_unauthenticated_flood_starves_legitimate_sender)
+An unauthenticated LAN host keeping idle TCP connections queued blocks a sender using the GUI's ... ok
+test_LOCAL_RACE_staging_file_writable_by_other_process (__main__.FileSystem.test_LOCAL_RACE_staging_file_writable_by_other_process)
+Another local process that can open files in the output folder rewrites the staging file after the ... FAIL
+test_cleanup_after_mismatch_oversize_and_disconnect (__main__.FileSystem.test_cleanup_after_mismatch_oversize_and_disconnect) ... ok
+test_end_to_end_motw_and_no_staging_leftovers (__main__.FileSystem.test_end_to_end_motw_and_no_staging_leftovers) ... ok
+test_output_name_validation (__main__.FileSystem.test_output_name_validation) ... ok
+test_relative_output_path (__main__.FileSystem.test_relative_output_path) ... ok
+test_deadline_checked_before_publication (__main__.ReceiveBranches.test_deadline_checked_before_publication) ... ok
+test_listen_authenticated_error_is_fatal (__main__.ReceiveBranches.test_listen_authenticated_error_is_fatal) ... 
+    [dos] under an idle-connection flood (9 attacker connections): sender attempts -> ['ConnectionRefusedError', 'ConnectionRefusedError', 'TimeoutError']
+
+    [race] helper OPENED; receiver exit=0, reported digest matches sender=True; published file intact=False; starts with b'TAMPERED-BY-LOCAL-PROCESS'
+Waiting on 127.0.0.1:64778 for an authenticated sender.
+Authenticated 127.0.0.1:64779
+ok
+test_listen_rejections_then_success_in_process (__main__.ReceiveBranches.test_listen_rejections_then_success_in_process) ... Waiting on 127.0.0.1:64780 for an authenticated sender.
+Rejected 127.0.0.2 (address filter).
+Rejected 127.0.0.1 (TLS handshake failed).
+Authenticated 127.0.0.1:64783
+ok
+test_listen_window_expires (__main__.ReceiveBranches.test_listen_window_expires) ... Waiting on 127.0.0.1:64784 for an authenticated sender.
+ok
+test_main_validation_branches (__main__.ReceiveBranches.test_main_validation_branches) ... ok
+test_mark_download_failure_paths (__main__.ReceiveBranches.test_mark_download_failure_paths) ... ok
+test_non_windows_branch (__main__.ReceiveBranches.test_non_windows_branch) ... ok
+test_preflight_marker_not_preserved (__main__.ReceiveBranches.test_preflight_marker_not_preserved) ... ok
+test_all_unauthenticated_clients_rejected_then_legit_succeeds (__main__.ReceiverAuthentication.test_all_unauthenticated_clients_rejected_then_legit_succeeds) ... ok
+test_allow_from_filters_before_tls (__main__.ReceiverAuthentication.test_allow_from_filters_before_tls) ... ok
+test_expired_pinned_sender_certificate_rejected (__main__.ReceiverAuthentication.test_expired_pinned_sender_certificate_rejected) ... ok
+test_sender_with_server_only_eku_rejected_by_role (__main__.ReceiverAuthentication.test_sender_with_server_only_eku_rejected_by_role) ... ok
+test_INFO_receiver_without_eku_is_accepted (__main__.SenderAuthentication.test_INFO_receiver_without_eku_is_accepted) ... ok
+test_der_pin_line_rejects_valid_chain_when_pin_differs (__main__.SenderAuthentication.test_der_pin_line_rejects_valid_chain_when_pin_differs)
+Exercise transport.py's DER comparison directly: chain verifies, stored pin differs. ... ok
+test_exact_pin_rejects_same_key_reissued_certificate (__main__.SenderAuthentication.test_exact_pin_rejects_same_key_reissued_certificate)
+Chain validation alone accepts this (same subject+key as the pinned anchor); only the DER pin rejects. ... ok
+test_expired_pinned_receiver_certificate (__main__.SenderAuthentication.test_expired_pinned_receiver_certificate) ... ok
+test_mitm_with_attacker_certificate_same_subject (__main__.SenderAuthentication.test_mitm_with_attacker_certificate_same_subject) ... ok
+test_not_yet_valid_pinned_receiver_certificate (__main__.SenderAuthentication.test_not_yet_valid_pinned_receiver_certificate) ... ok
+test_pinned_receiver_with_wrong_ip_san (__main__.SenderAuthentication.test_pinned_receiver_with_wrong_ip_san) ... ok
+test_pinned_receiver_without_san (__main__.SenderAuthentication.test_pinned_receiver_without_san) ... ok
+test_plaintext_v1_receiver_gets_only_client_hello (__main__.SenderAuthentication.test_plaintext_v1_receiver_gets_only_client_hello) ... ok
+test_receiver_with_client_only_eku_rejected (__main__.SenderAuthentication.test_receiver_with_client_only_eku_rejected) ... ok
+test_tls12_downgrade_refused (__main__.SenderAuthentication.test_tls12_downgrade_refused) ... ok
+test_cancel_during_handshake (__main__.TransportEdges.test_cancel_during_handshake) ... ok
+test_identity_file_validation (__main__.TransportEdges.test_identity_file_validation) ... ok
+test_oob_mid_stream_and_before_receipt (__main__.TransportEdges.test_oob_mid_stream_and_before_receipt)
+Urgent bytes on the raw TCP socket *after* the TLS handshake (data phase). ... ok
+test_sender_total_deadline_with_progressing_authenticated_peer (__main__.TransportEdges.test_sender_total_deadline_with_progressing_authenticated_peer) ... ok
+
+======================================================================
+FAIL: test_LOCAL_RACE_staging_file_writable_by_other_process (__main__.FileSystem.test_LOCAL_RACE_staging_file_writable_by_other_process)
+Another local process that can open files in the output folder rewrites the staging file after the
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<REPO>\audit\v2\tests\audit_r2.py", line 530, in test_LOCAL_RACE_staging_file_writable_by_other_process
+    self.assertEqual(published, self.data, "published file differs from the verified, receipted digest")
+AssertionError: b'TAMPERED-BY-LOCAL-PROCESS&\xf7\xdb\x01F\x[288985176 chars]\xeb' != b'\x86\xb6\x04\xda\x1er\x0e_,\xdb/\xa8\xfe=[288985224 chars]\xeb' : published file differs from the verified, receipted digest
+
+----------------------------------------------------------------------
+Ran 35 tests in 42.098s
+
+FAILED (failures=1)
+
+    [auth] receiver rejected 8/8 hostile clients, then accepted the pinned sender
+
+    [pin] same-key reissued cert rejected by: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate (_ssl.c:1011)

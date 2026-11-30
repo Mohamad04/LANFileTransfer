@@ -1,0 +1,17 @@
+# Coverage settings for the round-2 audit harness. Run from the repository root:
+#   set COVERAGE_RCFILE=audit\v2\tests\coveragerc
+#   .venv\Scripts\python -I -B -m coverage run audit\v2\tests\audit_r2.py . -v
+#   .venv\Scripts\python -m coverage combine && .venv\Scripts\python -m coverage report
+# "patch = subprocess" also measures the receive.py child processes the harness launches.
+[run]
+branch = True
+parallel = True
+patch = subprocess
+include =
+    */app.py
+    */transfer.py
+    */receive.py
+    */transport.py
+
+[report]
+show_missing = True

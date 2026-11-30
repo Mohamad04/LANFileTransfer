@@ -9,6 +9,7 @@ import json
 import os
 import re
 import socket
+import ssl
 import struct
 import subprocess
 import sys
@@ -282,11 +283,13 @@ class ReceiverProcess(Base):
 
     def raw_content(self, conn, payload):
         self.assertEqual(read_exact(conn, len(HELLO)), HELLO)
+        conn.sendall(payload)
+        # close_notify terminates even a short frame. OpenSSL raises
+        # APPLICATION_DATA_AFTER_CLOSE_NOTIFY if a receipt arrives during unwrap.
         try:
-            conn.sendall(payload)
-        except OSError:
-            pass
-        # Leaving the TLS context signals the end of an incomplete frame.
+            conn.unwrap().close()
+        except (ssl.SSLEOFError, ConnectionResetError):
+            pass  # peer rejected the frame and disconnected without an application reply
 
     def leftovers(self, keep=("src.bin",)):
         return sorted(p.name for p in self.dir.iterdir() if p.name not in keep)

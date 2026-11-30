@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from audit.fixtures import CLIENT, SERVER, connect, receive
-from receive import ZONE, preflight
+from receive import Candidate, ZONE, make_room, preflight
 from test_transfer import peer
 from transfer import HELLO, send_file
 from transport import Channel, Identity, socket_error
@@ -80,6 +80,20 @@ class SecurityRegressions(unittest.TestCase):
                     with self.assertRaisesRegex(TimeoutError, "waiting for the peer"):
                         getattr(channel, operation)(1 if operation == "read" else b"x")
                     self.assertEqual(select.call_args.args[2], [])
+
+    def test_handshake_caps_protect_candidates_already_negotiating(self):
+        first, second = Mock(), Mock()
+        candidates = {first: Candidate("127.0.0.1", 3, 300, started=True),
+                      second: Candidate("127.0.0.2", 3, 300, started=True)}
+        with patch("receive.MAX_PENDING", 2), patch("receive.MAX_PER_ADDRESS", 1):
+            self.assertFalse(make_room(candidates, "127.0.0.1"))
+            self.assertFalse(make_room(candidates, "127.0.0.3"))
+            candidates[second].started = False
+            self.assertFalse(make_room(candidates, "127.0.0.1"))
+            self.assertTrue(make_room(candidates, "127.0.0.3"))
+        self.assertEqual(list(candidates), [first])
+        second.close.assert_called_once()
+        first.close.assert_not_called()
 
     def test_winsock_errors(self):
         self.assertIsInstance(socket_error(10061), ConnectionRefusedError)

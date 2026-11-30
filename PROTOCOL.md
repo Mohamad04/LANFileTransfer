@@ -2,7 +2,7 @@
 
 Transport is TCP over IPv4 with TLS 1.3 or later and mutual certificate authentication. TLS starts immediately after TCP connect. There is no negotiation with a plaintext predecessor. The receiver applies its optional exact source-address filter before TLS.
 
-Each endpoint presents its local certificate and proves possession of the corresponding private key during the handshake. Each trusts only its configured peer PEM certificate and checks the resulting leaf certificate byte-for-byte. The sender additionally verifies the receiver's IP subject alternative name. Certificate validity and role are checked by OpenSSL. Identity contexts are configured without system trust roots. Application frames begin after successful verification.
+Each endpoint presents its local certificate and proves possession of the corresponding private key during the handshake. Each trusts only its configured peer PEM certificate and checks the resulting leaf certificate byte-for-byte. The sender additionally verifies the receiver's IP subject alternative name. OpenSSL verifies the certificate and its validity. After the exact pin matches, the receiver requires an explicit clientAuth EKU and the sender requires an explicit serverAuth EKU. Missing EKU and anyExtendedKeyUsage alone are insufficient. Identity contexts are configured without system trust roots. Application frames begin after successful verification.
 
 | Order | From | TLS application data |
 | --- | --- | --- |

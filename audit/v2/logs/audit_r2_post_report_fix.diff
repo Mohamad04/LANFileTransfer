@@ -1,0 +1,28 @@
+--- audit_r2.py (as run for REPORT.md)
++++ audit_r2.py (post-report fix)
+@@ -495,6 +495,7 @@
+ k.WriteFile.argtypes = [wintypes.HANDLE, ctypes.c_char_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD), wintypes.LPVOID]
+ k.SetFilePointerEx.argtypes = [wintypes.HANDLE, ctypes.c_longlong, ctypes.c_void_p, wintypes.DWORD]
+ folder = Path(sys.argv[1]); end = time.monotonic() + 60; h = None
++print("READY", flush=True)
+ while time.monotonic() < end and h is None:
+     for f in folder.glob(".lanfile-*"):
+         x = k.CreateFileW(str(f), 0xC0000000, 7, None, 3, 0x80, None)   # read/write, share all, OPEN_EXISTING
+@@ -512,6 +513,8 @@
+         p, port, out = self.receiver(RECEIVER, "--max-mib", "128")
+         tamper = subprocess.Popen([PY, "-I", str(helper), str(self.out_dir)], stdout=subprocess.PIPE, text=True)
+         self.addCleanup(lambda: (tamper.kill(), tamper.wait(), tamper.stdout.close()))
++        # Post-report fix: start the transfer only once the helper is scanning (removes a start-up race).
++        self.assertEqual(tamper.stdout.readline().strip(), "READY")
+         digest = self.send(port, timeout=30)
+         code, stdout, _ = self.finish(p)
+         opened = tamper.stdout.readline().strip()
+@@ -522,6 +525,8 @@
+         print(f"\n    [race] helper {opened}; receiver exit={code}, reported digest matches sender="
+               f"{digest in stdout}; published file intact={published == self.data}; "
+               f"starts with {published[:25]!r}")
++        # Post-report fix: precondition, so a missed race cannot make this test pass vacuously.
++        self.assertEqual(opened, "OPENED", "precondition failed: helper never opened the staging file")
+         self.assertEqual(published, self.data, "published file differs from the verified, receipted digest")
+ 
+ 

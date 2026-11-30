@@ -9,6 +9,9 @@ from contextlib import contextmanager
 from pathlib import Path
 
 
+from asn1crypto import x509
+
+
 class Cancelled(Exception):
     pass
 
@@ -45,6 +48,15 @@ class Identity:
         if server:
             self.context.num_tickets = 0
 
+    def verify_peer(self, sock):
+        der = sock.getpeercert(binary_form=True)
+        if der != self.peer:
+            raise ssl.SSLError("Unexpected peer certificate.")
+        usage = x509.Certificate.load(der).extended_key_usage_value
+        role = "client_auth" if self.server else "server_auth"
+        if usage is None or role not in usage.native:
+            raise ssl.SSLCertVerificationError(f"Peer certificate requires explicit {role} EKU.")
+
     @contextmanager
     def open(self, raw, timeout, deadline, *, host=None, cancel=None):
         raw.setblocking(False)
@@ -52,8 +64,7 @@ class Identity:
                                       do_handshake_on_connect=False) as sock:
             channel = Channel(sock, timeout, deadline, cancel)
             channel.perform(sock.do_handshake)
-            if sock.getpeercert(binary_form=True) != self.peer:
-                raise ssl.SSLError("Unexpected peer certificate.")
+            self.verify_peer(sock)
             yield channel
 
 

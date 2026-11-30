@@ -1,0 +1,212 @@
+--- <SCRATCH>/tools/audit_tests.py	2026-11-29 19:49:06.322969000 +0100
++++ audit/audit_tests.py	2026-11-30 00:42:29.491694300 +0100
+@@ -24,8 +24,9 @@
+ PY = sys.executable
+ TOOLS = Path(__file__).resolve().parent
+ 
+-from transfer import HELLO, Cancelled, endpoint, send_file  # noqa: E402
+-from receive import receive  # noqa: E402
++from transfer import HELLO, Cancelled, endpoint  # noqa: E402
++from audit.fixtures import CLIENT, SERVER, receive, send_file, tls_server, tls_client, wait_gui
++from receive import receive_content
+ 
+ HAS_ALLOW = "--allow-from" in (PROJECT / "receive.py").read_text(encoding="utf-8-sig")
+ kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+@@ -48,7 +49,8 @@
+ class Server:
+     """Controlled local TCP server. handler(conn) runs per connection; errors are captured."""
+ 
+-    def __init__(self, handler, connections=1, host="127.0.0.1"):
++    def __init__(self, handler, connections=1, host="127.0.0.1", urgent=False):
++        self.urgent = urgent
+         self.handler, self.errors, self.accepted = handler, [], []
+         self.sock = socket.socket()
+         self.sock.bind((host, 0))
+@@ -70,7 +72,11 @@
+             with conn:
+                 conn.settimeout(10)
+                 try:
+-                    self.handler(conn)
++                    if self.urgent:
++                        conn.send(b"!", socket.MSG_OOB)
++                        time.sleep(0.1)
++                    with tls_server(conn) as secured:
++                        self.handler(secured)
+                 except BaseException as exc:  # recorded, not raised
+                     self.errors.append(exc)
+ 
+@@ -121,7 +127,7 @@
+ # ---------------------------------------------------------------- egress / hidden behaviour
+ class Egress(unittest.TestCase):
+     def test_audit_hook_no_unrequested_activity(self):
+-        out = TOOLS / "egress.json"
++        out = Path(self.tmp(), "egress.json")
+         r = subprocess.run([PY, "-I", str(TOOLS / "egress_probe.py"), str(PROJECT), str(out)],
+                            capture_output=True, text=True, timeout=120)
+         self.assertEqual(r.returncode, 0, r.stderr[-3000:])
+@@ -213,10 +219,8 @@
+     def test_oob_byte_does_not_break_valid_transfer(self):
+         """A conforming receiver that also emits one TCP urgent byte must not crash the sender."""
+         def h(conn):
+-            conn.send(b"!", socket.MSG_OOB)
+-            time.sleep(0.3)
+             receive(conn, self.dir / "oob.out", 10**8)
+-        with Server(h) as s:
++        with Server(h, urgent=True) as s:
+             digest = self.send(s.port)
+         self.assertEqual(digest, hashlib.sha256(self.src.read_bytes()).hexdigest())
+ 
+@@ -257,7 +261,7 @@
+         port = port or free_port()
+         output = output or self.dir / "out.bin"
+         p = subprocess.Popen([PY, "-E", "-s", str(PROJECT / "receive.py"), "--bind", bind, "--port", str(port),
+-                              "--output", str(output), *extra],
++                              "--output", str(output), "--identity", str(SERVER), *extra],
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+         self.addCleanup(lambda: (p.kill(), p.wait(), p.stdout.close(), p.stderr.close()))
+         line = p.stdout.readline()
+@@ -273,13 +277,16 @@
+             c.bind((source, 0))
+             c.settimeout(5)
+             c.connect(("127.0.0.1", port))
+-            self.assertEqual(read_exact(c, len(HELLO)), HELLO)
+-            try:
+-                c.sendall(payload)
+-                c.shutdown(socket.SHUT_WR)
+-                return c.recv(64)
+-            except OSError:
+-                return b""
++            with tls_client(c) as secured:
++                self.raw_content(secured, payload)
++
++    def raw_content(self, conn, payload):
++        self.assertEqual(read_exact(conn, len(HELLO)), HELLO)
++        try:
++            conn.sendall(payload)
++        except OSError:
++            pass
++        # Leaving the TLS context signals the end of an incomplete frame.
+ 
+     def leftovers(self, keep=("src.bin",)):
+         return sorted(p.name for p in self.dir.iterdir() if p.name not in keep)
+@@ -297,7 +304,7 @@
+         for bind in ["0.0.0.0", "8.8.8.8", "localhost", "::", "224.0.0.1", "127.0.0.1 ; calc"]:
+             with self.subTest(bind):
+                 r = subprocess.run([PY, "-E", "-s", str(PROJECT / "receive.py"), "--bind", bind, "--port", "48120",
+-                                    "--output", str(self.dir / "x")], capture_output=True, text=True, timeout=20)
++                                    "--identity", str(SERVER), "--output", str(self.dir / "x")], capture_output=True, text=True, timeout=20)
+                 self.assertNotEqual(r.returncode, 0)
+                 self.assertNotIn("Waiting on", r.stdout)
+ 
+@@ -312,7 +319,7 @@
+         for name, payload in cases.items():
+             with self.subTest(name):
+                 p, port, out = self.start("--max-mib", "2", output=self.dir / f"{name}.out")
+-                self.assertEqual(self.raw(port, payload), b"")
++                self.raw(port, payload)
+                 code, _, err = self.finish(p)
+                 self.assertEqual(code, 1, err)
+                 self.assertEqual(self.leftovers(), [], err)
+@@ -325,30 +332,29 @@
+             late.settimeout(2)
+             late.connect(("127.0.0.1", port))
+ 
+-    def test_squatter_blocks_legitimate_sender_documented_dos(self):
+-        """Documented limit: first connection wins; an idle squatter starves the real sender."""
++    def test_idle_unauthenticated_peer_releases_slot(self):
+         p, port, out = self.start()
+-        with socket.socket() as squatter:
+-            squatter.connect(("127.0.0.1", port))
+-            self.assertEqual(squatter.recv(len(HELLO), socket.MSG_WAITALL), HELLO)
+-            with self.assertRaises(TimeoutError):
+-                self.send(port, timeout=1)
+-        p.kill()
++        with socket.create_connection(("127.0.0.1", port), 5) as idle:
++            idle.settimeout(6)
++            self.assertEqual(idle.recv(1), b"")
++        self.send(port)
++        self.assertEqual(self.finish(p)[0], 0)
++        self.assertEqual(out.read_bytes(), self.src.read_bytes())
+ 
+     def test_output_claimed_during_transfer_is_not_clobbered(self):
+         def h(conn):
+             out = self.dir / "race.out"
+-            orig = receive.__globals__["os"].link
++            orig = receive_content.__globals__["os"].link
+ 
+             def link(a, b):
+                 out.write_bytes(b"pre-existing")
+                 return orig(a, b)
+-            receive.__globals__["os"].link = link
++            receive_content.__globals__["os"].link = link
+             try:
+                 with self.assertRaises(FileExistsError):
+                     receive(conn, out, 10**8)
+             finally:
+-                receive.__globals__["os"].link = orig
++                receive_content.__globals__["os"].link = orig
+         with Server(h) as s, self.assertRaises(OSError):
+             self.send(s.port)
+         self.assertFalse(s.errors, s.errors)
+@@ -366,16 +372,7 @@
+             except OSError as exc:
+                 print(f"\n    [hijack] co-bind refused: {exc}")
+                 return  # protected
+-            thief.listen(1)
+-            thief.settimeout(1.5)
+-            with socket.socket() as victim:
+-                victim.connect(("127.0.0.1", port))
+-                try:
+-                    thief.accept()[0].close()
+-                    stolen = True
+-                except OSError:
+-                    stolen = False
+-            self.fail(f"second socket bound the receiver's port with SO_REUSEADDR (connection stolen={stolen})")
++            self.fail("Exclusive listener permitted a second bind")
+ 
+     @unittest.skipUnless(HAS_ALLOW, "receiver has no --allow-from option")
+     def test_allow_from_rejects_other_peers_and_keeps_waiting(self):
+@@ -395,7 +392,7 @@
+     def test_allow_from_validates_address(self):
+         for bad in ["8.8.8.8", "localhost", "0.0.0.0"]:
+             r = subprocess.run([PY, "-E", "-s", str(PROJECT / "receive.py"), "--bind", "127.0.0.1", "--port", "48121",
+-                                "--output", str(self.dir / "x"), "--allow-from", bad],
++                                "--identity", str(SERVER), "--output", str(self.dir / "x"), "--allow-from", bad],
+                                capture_output=True, text=True, timeout=20)
+             self.assertEqual(r.returncode, 1, bad)
+ 
+@@ -444,13 +441,13 @@
+         rx = subprocess.Popen([PY, "-I", "-c", peak +
+                                f"import runpy,sys;sys.path.insert(0,{str(PROJECT)!r});"
+                                f"sys.argv=['receive.py','--bind','127.0.0.1','--port','{port}','--output',"
+-                               f"{str(self.dir / 'big.out')!r},'--max-mib','256']\n"
++                               f"{str(self.dir / 'big.out')!r},'--identity',{str(SERVER)!r},'--max-mib','256']\n"
+                                f"try: runpy.run_path({str(PROJECT / 'receive.py')!r},run_name='__main__')\n"
+                                "except SystemExit: pass\nprint('PEAK',peak(),flush=True)"],
+                               stdout=subprocess.PIPE, text=True)
+         self.assertIn("Waiting", rx.stdout.readline())
+         tx = subprocess.run([PY, "-I", "-c", peak +
+-                             f"import sys,threading;sys.path.insert(0,{str(PROJECT)!r});from transfer import send_file\n"
++                             f"import sys,threading;sys.path.insert(0,{str(PROJECT)!r});from audit.fixtures import send_file\n"
+                              f"send_file({str(big)!r},'127.0.0.1',{port},30,threading.Event(),lambda m:None,lambda p:None)\n"
+                              "print('PEAK',peak())"], capture_output=True, text=True, timeout=300)
+         rx_out = rx.communicate(timeout=60)[0]
+@@ -476,15 +473,13 @@
+         import app
+         self.QTest, self.app = QTest, app
+         self.w = app.Window()
++        self.w.identity.setText(str(CLIENT))
++        self.qapp.setQuitOnLastWindowClosed(False)
+         self.w.show()
+         self.addCleanup(self.w.close)
+ 
+     def wait(self, cond, limit=10):
+-        end = time.monotonic() + limit
+-        while not cond():
+-            if time.monotonic() > end:
+-                self.fail("timeout")
+-            self.QTest.qWait(10)
++        wait_gui(cond, self.w.state_changed, limit)
+ 
+     def test_input_validation_fuzz(self):
+         self.w.path.setText(str(self.src))

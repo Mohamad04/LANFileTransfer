@@ -1,0 +1,43 @@
+test_cancel_before_connect_opens_no_socket (__main__.CancelTimeout.test_cancel_before_connect_opens_no_socket) ... ok
+test_cancel_while_waiting_for_receipt (__main__.CancelTimeout.test_cancel_while_waiting_for_receipt) ... ok
+test_timeout_bounds (__main__.CancelTimeout.test_timeout_bounds) ... ok
+test_timeout_while_waiting_for_receipt (__main__.CancelTimeout.test_timeout_while_waiting_for_receipt) ... ok
+test_many_gui_transfers_no_leaks_or_qt_warnings (__main__.GuiHygiene.test_many_gui_transfers_no_leaks_or_qt_warnings) ... ok
+test_bitflip_in_content_or_digest_is_rejected (__main__.Integrity.test_bitflip_in_content_or_digest_is_rejected) ... ok
+test_changed_tls_record_is_rejected (__main__.Integrity.test_changed_tls_record_is_rejected) ... ok
+test_sha256_matches_hashlib_at_chunk_boundaries (__main__.Integrity.test_sha256_matches_hashlib_at_chunk_boundaries) ... ok
+test_tampered_receipt_is_rejected (__main__.Integrity.test_tampered_receipt_is_rejected) ... ok
+test_untrusted_client_cannot_publish (__main__.Integrity.test_untrusted_client_cannot_publish) ... ok
+test_receiver_process_killed_mid_transfer (__main__.Interruption.test_receiver_process_killed_mid_transfer) ... ok
+test_sender_process_killed_mid_transfer_leaves_no_files (__main__.Interruption.test_sender_process_killed_mid_transfer_leaves_no_files) ... ok
+test_receiver_accept_timeout_message (__main__.Messages.test_receiver_accept_timeout_message) ... 
+    [gui] 40 GUI transfers: handles 279->279, py threads 1->1, live QThread children=0, log lines=270, qt warnings=[]
+Connecting to 127.0.0.1:54351
+Connected. Authenticating receiver.
+Authenticated. Waiting for receiver greeting.
+
+    [interrupt] sender saw ConnectionResetError; receiver dir after crash: []
+
+    [interrupt] receiver after sender kill: Receive stopped: Peer closed before completing the protocol.
+Waiting on 127.0.0.1:54370 for an authenticated sender.
+ok
+test_receiver_ctrl_c_message (__main__.Messages.test_receiver_ctrl_c_message) ... 
+    [msg] accept timeout -> 'Receive stopped: Timed out waiting for an authenticated sender.'
+Waiting on 127.0.0.1:54371 for an authenticated sender.
+ok
+test_refused_connection_message_is_meaningful (__main__.Messages.test_refused_connection_message_is_meaningful) ... ok
+test_greeting_with_trailing_bytes_is_not_mistaken_for_receipt (__main__.Protocol.test_greeting_with_trailing_bytes_is_not_mistaken_for_receipt) ... ok
+test_receiver_size_limit_boundary (__main__.Protocol.test_receiver_size_limit_boundary) ... ok
+test_sender_sends_nothing_before_greeting (__main__.Protocol.test_sender_sends_nothing_before_greeting) ... ok
+test_wire_bytes_match_documented_protocol (__main__.Protocol.test_wire_bytes_match_documented_protocol) ... ok
+
+----------------------------------------------------------------------
+Ran 19 tests in 12.630s
+
+OK
+<PYTHON>\Lib\tempfile.py:1019: ResourceWarning: Implicitly cleaning up <TemporaryDirectory '<TEMP>\\tmp4rrlssnc'>
+  _warnings.warn(warn_message, ResourceWarning)
+
+    [msg] Ctrl+C -> 'Receive stopped: interrupted'
+
+    [msg] refused -> ConnectionRefusedError: [Errno 10061] Connection refused by the destination.
